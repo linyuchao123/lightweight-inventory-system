@@ -27,6 +27,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 const MENU_ROUTES: Record<string, string> = {
   users: '/users',
+  catalog: '/catalog',
 }
 
 onMounted(async () => {

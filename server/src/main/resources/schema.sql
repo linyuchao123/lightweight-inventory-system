@@ -8,3 +8,16 @@ CREATE TABLE IF NOT EXISTS sys_user (
     PRIMARY KEY (id),
     UNIQUE KEY uk_sys_user_username (username)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE IF NOT EXISTS product (
+    id              BIGINT        NOT NULL AUTO_INCREMENT,
+    code            VARCHAR(64)   NOT NULL,
+    name            VARCHAR(128)  NOT NULL,
+    spec            VARCHAR(128)  NOT NULL DEFAULT '',
+    unit            VARCHAR(32)   NOT NULL DEFAULT '',
+    reference_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    safety_stock    INT           NOT NULL DEFAULT 0,
+    created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_product_code (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

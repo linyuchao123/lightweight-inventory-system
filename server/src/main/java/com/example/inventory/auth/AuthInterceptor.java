@@ -31,11 +31,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         String role = parsed.getPayload().get("role", String.class);
         request.setAttribute("username", parsed.getPayload().getSubject());
         request.setAttribute("role", role);
-        if (handler instanceof HandlerMethod method
-                && method.getBeanType().isAnnotationPresent(AdminOnly.class)
-                && !"ADMIN".equals(role)) {
+        if (handler instanceof HandlerMethod method && requiresAdmin(method) && !"ADMIN".equals(role)) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "仅管理员可执行此操作");
         }
         return true;
+    }
+
+    private boolean requiresAdmin(HandlerMethod method) {
+        return method.hasMethodAnnotation(AdminOnly.class)
+                || method.getBeanType().isAnnotationPresent(AdminOnly.class);
     }
 }
