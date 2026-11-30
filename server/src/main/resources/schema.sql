@@ -21,3 +21,14 @@ CREATE TABLE IF NOT EXISTS product (
     PRIMARY KEY (id),
     UNIQUE KEY uk_product_code (code)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE IF NOT EXISTS party (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    type       VARCHAR(16)  NOT NULL,
+    name       VARCHAR(128) NOT NULL,
+    contact    VARCHAR(64)  NOT NULL DEFAULT '',
+    phone      VARCHAR(32)  NOT NULL DEFAULT '',
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_party_type (type)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

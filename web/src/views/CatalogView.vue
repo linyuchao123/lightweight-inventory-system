@@ -7,6 +7,7 @@ import {
   createProduct, deleteProduct, listProducts, updateProduct,
   type Product, type ProductPayload,
 } from '../api/catalog'
+import PartyPanel from './PartyPanel.vue'
 
 const router = useRouter()
 const products = ref<Product[]>([])
@@ -126,6 +127,12 @@ async function remove(row: Product): Promise<void> {
                 </template>
               </el-table-column>
             </el-table>
+          </el-tab-pane>
+          <el-tab-pane label="供应商">
+            <PartyPanel type="SUPPLIER" label="供应商" :is-admin="isAdmin" />
+          </el-tab-pane>
+          <el-tab-pane label="客户">
+            <PartyPanel type="CUSTOMER" label="客户" :is-admin="isAdmin" />
           </el-tab-pane>
         </el-tabs>
       </el-card>

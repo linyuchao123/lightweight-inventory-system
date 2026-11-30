@@ -1,0 +1,107 @@
+package com.example.inventory.catalog;
+
+import com.example.inventory.auth.AdminOnly;
+import com.example.inventory.catalog.dto.CreatePartyRequest;
+import com.example.inventory.catalog.dto.UpdatePartyRequest;
+import com.example.inventory.common.BusinessException;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/parties")
+public class PartyController {
+
+    private static final List<String> TYPES = List.of("SUPPLIER", "CUSTOMER");
+
+    private final PartyMapper partyMapper;
+    private final ReferenceGuard referenceGuard;
+
+    public PartyController(PartyMapper partyMapper, ReferenceGuard referenceGuard) {
+        this.partyMapper = partyMapper;
+        this.referenceGuard = referenceGuard;
+    }
+
+    @GetMapping
+    public List<Map<String, Object>> list(@RequestParam(required = false) String type,
+                                          @RequestParam(required = false) String keyword) {
+        if (type != null && !TYPES.contains(type)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "档案类型只能是 SUPPLIER 或 CUSTOMER");
+        }
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        List<Party> parties;
+        if (type == null || type.isBlank()) {
+            parties = partyMapper.findAll();
+        } else if (hasKeyword) {
+            parties = partyMapper.search(type, keyword);
+        } else {
+            parties = partyMapper.findByType(type);
+        }
+        return parties.stream().map(this::toMap).toList();
+    }
+
+    @PostMapping
+    @AdminOnly
+    public Map<String, Object> create(@Valid @RequestBody CreatePartyRequest request) {
+        Party party = new Party();
+        party.setType(request.getType());
+        fill(party, request.getName(), request.getContact(), request.getPhone());
+        partyMapper.insert(party);
+        return toMap(party);
+    }
+
+    @PutMapping("/{id}")
+    @AdminOnly
+    public Map<String, Object> update(@PathVariable long id,
+                                      @Valid @RequestBody UpdatePartyRequest request) {
+        Party party = partyMapper.findById(id);
+        if (party == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "档案不存在");
+        }
+        fill(party, request.getName(), request.getContact(), request.getPhone());
+        partyMapper.update(party);
+        return toMap(party);
+    }
+
+    @DeleteMapping("/{id}")
+    @AdminOnly
+    public Map<String, Object> delete(@PathVariable long id) {
+        Party party = partyMapper.findById(id);
+        if (party == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "档案不存在");
+        }
+        String archiveType = "SUPPLIER".equals(party.getType()) ? "supplier" : "customer";
+        if (referenceGuard.hasReferences(archiveType, id)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "该档案已被单据引用，请先处理关联单据");
+        }
+        partyMapper.delete(id);
+        return Map.of("id", id, "message", "已删除");
+    }
+
+    private void fill(Party party, String name, String contact, String phone) {
+        party.setName(name);
+        party.setContact(contact == null ? "" : contact);
+        party.setPhone(phone == null ? "" : phone);
+    }
+
+    private Map<String, Object> toMap(Party party) {
+        return Map.of(
+                "id", party.getId(),
+                "type", party.getType(),
+                "name", party.getName(),
+                "contact", party.getContact(),
+                "phone", party.getPhone());
+    }
+}

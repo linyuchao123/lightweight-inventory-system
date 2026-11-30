@@ -1,6 +1,7 @@
 package com.example.inventory.auth;
 
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,10 +13,8 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Map;
 import java.util.UUID;
@@ -24,27 +23,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 01 的黑盒验收测试：唯一测试接缝为后端对外 HTTP API。
- * 测试用运行时随机口令覆盖配置文件里的本机演示默认口令，避免依赖固定凭据。
+ * 测试自建带前缀的隔离账号，既不依赖启动时预置的演示账号，也不会清除它们。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthApiTest {
 
-    @Autowired
-    private JdbcTemplate jdbc;
-
-    @AfterAll
-    void removeTestAccounts() {
-        jdbc.update("DELETE FROM sys_user");
-    }
-
+    private static final String ADMIN_USERNAME = "authtest_admin";
+    private static final String OPERATOR_USERNAME = "authtest_operator";
     private static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
     private static final String OPERATOR_PASSWORD = UUID.randomUUID().toString();
 
-    @DynamicPropertySource
-    static void credentials(DynamicPropertyRegistry registry) {
-        registry.add("app.bootstrap.admin-password", () -> ADMIN_PASSWORD);
-        registry.add("app.bootstrap.operator-password", () -> OPERATOR_PASSWORD);
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeAll
+    void seedAuthAccounts() {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        jdbc.update("DELETE FROM sys_user WHERE username IN (?, ?)", ADMIN_USERNAME, OPERATOR_USERNAME);
+        jdbc.update("INSERT INTO sys_user(username, password_hash, role, enabled) VALUES (?, ?, ?, ?)",
+                ADMIN_USERNAME, encoder.encode(ADMIN_PASSWORD), "ADMIN", 1);
+        jdbc.update("INSERT INTO sys_user(username, password_hash, role, enabled) VALUES (?, ?, ?, ?)",
+                OPERATOR_USERNAME, encoder.encode(OPERATOR_PASSWORD), "OPERATOR", 1);
+    }
+
+    @AfterAll
+    void removeTestAccounts() {
+        jdbc.update("DELETE FROM sys_user WHERE username IN (?, ?)", ADMIN_USERNAME, OPERATOR_USERNAME);
     }
 
     @LocalServerPort
@@ -70,7 +75,7 @@ class AuthApiTest {
 
     @Test
     void adminCanLoginAndReceiveToken() {
-        ResponseEntity<Map> response = login("admin", ADMIN_PASSWORD);
+        ResponseEntity<Map> response = login(ADMIN_USERNAME, ADMIN_PASSWORD);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).containsKey("token");
         assertThat(response.getBody().get("role")).isEqualTo("ADMIN");
@@ -78,7 +83,7 @@ class AuthApiTest {
 
     @Test
     void operatorCanLoginAndReceiveToken() {
-        ResponseEntity<Map> response = login("operator", OPERATOR_PASSWORD);
+        ResponseEntity<Map> response = login(OPERATOR_USERNAME, OPERATOR_PASSWORD);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).containsKey("token");
         assertThat(response.getBody().get("role")).isEqualTo("OPERATOR");
@@ -86,7 +91,7 @@ class AuthApiTest {
 
     @Test
     void wrongPasswordIsRejectedWithoutToken() {
-        ResponseEntity<Map> response = login("admin", "not-the-password-" + UUID.randomUUID());
+        ResponseEntity<Map> response = login(ADMIN_USERNAME, "not-the-password-" + UUID.randomUUID());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody()).doesNotContainKey("token");
     }
@@ -99,8 +104,8 @@ class AuthApiTest {
 
     @Test
     void rolesExposeDifferentMenus() {
-        Map adminBody = login("admin", ADMIN_PASSWORD).getBody();
-        Map operatorBody = login("operator", OPERATOR_PASSWORD).getBody();
+        Map adminBody = login(ADMIN_USERNAME, ADMIN_PASSWORD).getBody();
+        Map operatorBody = login(OPERATOR_USERNAME, OPERATOR_PASSWORD).getBody();
         assertThat(adminBody).isNotNull();
         assertThat(operatorBody).isNotNull();
 
@@ -120,7 +125,7 @@ class AuthApiTest {
 
     @Test
     void logoutMakesTokenUnusable() {
-        Map body = login("admin", ADMIN_PASSWORD).getBody();
+        Map body = login(ADMIN_USERNAME, ADMIN_PASSWORD).getBody();
         assertThat(body).isNotNull();
         String token = (String) body.get("token");
 
@@ -143,7 +148,7 @@ class AuthApiTest {
     @Test
     void loginRequiresBothFields() {
         ResponseEntity<Map> response = rest.postForEntity(url("/api/auth/login"),
-                Map.of("username", "admin"), Map.class);
+                Map.of("username", ADMIN_USERNAME), Map.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }
