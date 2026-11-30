@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: inventory-server
+  datasource:
+    url: jdbc:mysql://localhost:3306/lightweight_inventory?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: inventory
+    password: ''
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    expiration-minutes: 120
+  bootstrap:
+    # 本机课堂演示默认口令；部署到公网或生产前必须通过以下环境变量覆盖。
+    admin-password: ${INVENTORY_ADMIN_PASSWORD:admin123}
+    operator-password: ${INVENTORY_OPERATOR_PASSWORD:operator123}

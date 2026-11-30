@@ -1,0 +1,32 @@
+#!/bin/sh
+# 精简 Maven Wrapper：优先复用本机 ~/.m2/wrapper 缓存，其次 PATH 中的 mvn，
+# 都没有时从 .mvn/wrapper/maven-wrapper.properties 指定的 Maven Central 地址下载。
+# 不要求全局安装 Maven，也不需要 GitHub（官方 wrapper 脚本在本网络不可达）。
+set -eu
+
+BASE=$(cd "$(dirname "$0")" && pwd)
+PROPS="$BASE/.mvn/wrapper/maven-wrapper.properties"
+DIST_URL=$(sed -n 's/^distributionUrl=//p' "$PROPS" | head -1)
+DIST_NAME=$(basename "$DIST_URL")
+
+CACHED=$(find "$HOME/.m2/wrapper/dists" -type f -path "*/bin/mvn" 2>/dev/null | head -1 || true)
+
+if [ -n "$CACHED" ] && [ -x "$CACHED" ]; then
+    MAVEN_BIN="$CACHED"
+elif command -v mvn >/dev/null 2>&1; then
+    MAVEN_BIN=$(command -v mvn)
+else
+    TARGET="$HOME/.m2/wrapper/dists/$DIST_NAME"
+    mkdir -p "$TARGET"
+    echo "未找到 Maven，正在从 Maven Central 下载 $DIST_NAME" >&2
+    curl -fsSL "$DIST_URL" -o "$TARGET/maven.zip"
+    unzip -q -o "$TARGET/maven.zip" -d "$TARGET"
+    MAVEN_BIN=$(find "$TARGET" -type f -path "*/bin/mvn" | head -1)
+    if [ -z "$MAVEN_BIN" ]; then
+        echo "Maven 下载或解压失败" >&2
+        exit 1
+    fi
+    chmod +x "$MAVEN_BIN"
+fi
+
+exec "$MAVEN_BIN" "$@"
