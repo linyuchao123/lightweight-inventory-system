@@ -8,6 +8,7 @@ import {
   type Product, type ProductPayload,
 } from '../api/catalog'
 import PartyPanel from './PartyPanel.vue'
+import WarehousePanel from './WarehousePanel.vue'
 
 const router = useRouter()
 const products = ref<Product[]>([])
@@ -133,6 +134,9 @@ async function remove(row: Product): Promise<void> {
           </el-tab-pane>
           <el-tab-pane label="客户">
             <PartyPanel type="CUSTOMER" label="客户" :is-admin="isAdmin" />
+          </el-tab-pane>
+          <el-tab-pane label="仓库">
+            <WarehousePanel :is-admin="isAdmin" />
           </el-tab-pane>
         </el-tabs>
       </el-card>

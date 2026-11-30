@@ -32,3 +32,14 @@ CREATE TABLE IF NOT EXISTS party (
     PRIMARY KEY (id),
     KEY idx_party_type (type)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE IF NOT EXISTS warehouse (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    code       VARCHAR(64)  NOT NULL,
+    name       VARCHAR(128) NOT NULL,
+    location   VARCHAR(128) NOT NULL DEFAULT '',
+    is_default TINYINT      NOT NULL DEFAULT 0,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_warehouse_code (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

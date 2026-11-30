@@ -83,3 +83,29 @@ export function updateParty(id: number, payload: PartyPayload): Promise<Party> {
 export function deleteParty(id: number): Promise<{ id: number; message: string }> {
   return request<{ id: number; message: string }>(`/api/parties/${id}`, { method: 'DELETE' })
 }
+
+export interface Warehouse {
+  id: number
+  code: string
+  name: string
+  location: string
+  isDefault: number
+}
+
+export interface WarehousePayload {
+  code: string
+  name: string
+  location: string
+}
+
+export function listWarehouses(keyword = ''): Promise<Warehouse[]> {
+  const query = keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''
+  return request<Warehouse[]>(`/api/warehouses${query}`)
+}
+
+export function createWarehouse(payload: WarehousePayload): Promise<Warehouse> {
+  return request<Warehouse>('/api/warehouses', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
