@@ -120,4 +120,25 @@ class PartyApiTest extends ApiTestSupport {
                 with(token, payload("UNKNOWN", "UAT04-非法类型")), Map.class);
         assertThat(badType.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    @Test
+    void keywordWithoutTypeSearchesAcrossBothTypes() {
+        String token = adminToken();
+        rest.exchange(url("/api/parties"), HttpMethod.POST,
+                with(token, payload("SUPPLIER", "UAT04-CROSS-A")), Map.class);
+        rest.exchange(url("/api/parties"), HttpMethod.POST,
+                with(token, payload("CUSTOMER", "UAT04-CROSS-B")), Map.class);
+        java.net.URI uri = java.net.URI.create(url("/api/parties?keyword=UAT04-CROSS"));
+        ResponseEntity<List> result = rest.exchange(uri, HttpMethod.GET, with(token, null), List.class);
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).hasSize(2);
+    }
+
+    @Test
+    void invalidTypeIsRejectedOnList() {
+        String token = adminToken();
+        java.net.URI uri = java.net.URI.create(url("/api/parties?type=UNKNOWN"));
+        ResponseEntity<Map> result = rest.exchange(uri, HttpMethod.GET, with(token, null), Map.class);
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 }

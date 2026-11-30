@@ -28,8 +28,9 @@ public interface PartyMapper {
     @Select("SELECT " + COLUMNS + " FROM party WHERE id = #{id}")
     Party findById(@Param("id") long id);
 
-    @Select("SELECT COUNT(*) FROM party WHERE id = #{id}")
-    long countById(@Param("id") long id);
+    @Select("SELECT " + COLUMNS + " FROM party "
+            + "WHERE name LIKE CONCAT('%', #{keyword}, '%') ORDER BY id")
+    List<Party> searchAll(@Param("keyword") String keyword);
 
     @Insert("INSERT INTO party(type, name, contact, phone) "
             + "VALUES(#{type}, #{name}, #{contact}, #{phone})")

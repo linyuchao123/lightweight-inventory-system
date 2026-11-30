@@ -36,17 +36,20 @@ public class PartyController {
     @GetMapping
     public List<Map<String, Object>> list(@RequestParam(required = false) String type,
                                           @RequestParam(required = false) String keyword) {
-        if (type != null && !TYPES.contains(type)) {
+        boolean hasType = type != null && !type.isBlank();
+        if (hasType && !TYPES.contains(type)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "档案类型只能是 SUPPLIER 或 CUSTOMER");
         }
         boolean hasKeyword = keyword != null && !keyword.isBlank();
         List<Party> parties;
-        if (type == null || type.isBlank()) {
-            parties = partyMapper.findAll();
-        } else if (hasKeyword) {
+        if (hasType && hasKeyword) {
             parties = partyMapper.search(type, keyword);
-        } else {
+        } else if (hasType) {
             parties = partyMapper.findByType(type);
+        } else if (hasKeyword) {
+            parties = partyMapper.searchAll(keyword);
+        } else {
+            parties = partyMapper.findAll();
         }
         return parties.stream().map(this::toMap).toList();
     }
