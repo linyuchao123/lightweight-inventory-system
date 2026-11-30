@@ -20,6 +20,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException exception) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("message", "用户名与密码均不能为空"));
+                .body(Map.of("message", "请求参数不完整或格式有误"));
     }
 }

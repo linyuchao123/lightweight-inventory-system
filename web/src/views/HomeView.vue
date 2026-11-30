@@ -25,6 +25,10 @@ const ROLE_LABELS: Record<string, string> = {
   OPERATOR: '操作员',
 }
 
+const MENU_ROUTES: Record<string, string> = {
+  users: '/users',
+}
+
 onMounted(async () => {
   try {
     me.value = await fetchMe()
@@ -64,11 +68,14 @@ function roleLabel(): string {
     <el-main>
       <el-card shadow="never">
         <template #header>当前可用功能入口</template>
-        <p class="hint">按角色显示；01 工单只搭建骨架，业务页面由后续工单实现。</p>
+        <p class="hint">按角色显示；已实现的功能入口可点击进入，其余页面由后续工单实现。</p>
         <el-space v-if="me" wrap>
-          <el-tag v-for="item in me.menus" :key="item" type="info" effect="plain">
-            {{ MENU_LABELS[item] ?? item }}
-          </el-tag>
+          <template v-for="item in me.menus" :key="item">
+            <router-link v-if="MENU_ROUTES[item]" :to="MENU_ROUTES[item]" class="menu-link">
+              <el-tag type="success" effect="plain">{{ MENU_LABELS[item] ?? item }} →</el-tag>
+            </router-link>
+            <el-tag v-else type="info" effect="plain">{{ MENU_LABELS[item] ?? item }}</el-tag>
+          </template>
         </el-space>
         <el-skeleton v-else :rows="2" animated />
       </el-card>
@@ -102,5 +109,8 @@ function roleLabel(): string {
   color: #909399;
   font-size: 13px;
   margin: 0 0 16px;
+}
+.menu-link {
+  text-decoration: none;
 }
 </style>

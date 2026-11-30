@@ -1,11 +1,14 @@
 package com.example.inventory.auth;
 
+import com.example.inventory.common.BusinessException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 @Component
@@ -25,8 +28,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         String token = JwtService.bearer(request.getHeader(HttpHeaders.AUTHORIZATION));
         Jws<Claims> parsed = jwtService.verify(token);
+        String role = parsed.getPayload().get("role", String.class);
         request.setAttribute("username", parsed.getPayload().getSubject());
-        request.setAttribute("role", parsed.getPayload().get("role", String.class));
+        request.setAttribute("role", role);
+        if (handler instanceof HandlerMethod method
+                && method.getBeanType().isAnnotationPresent(AdminOnly.class)
+                && !"ADMIN".equals(role)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "仅管理员可执行此操作");
+        }
         return true;
     }
 }

@@ -32,9 +32,11 @@ public class AuthService {
 
     public Map<String, Object> login(String username, String password) {
         User user = userMapper.findByUsername(username);
-        if (user == null || user.getEnabled() == null || user.getEnabled() == 0
-                || !encoder.matches(password, user.getPasswordHash())) {
+        if (user == null || !encoder.matches(password, user.getPasswordHash())) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "用户名或密码错误");
+        }
+        if (user.getEnabled() == null || user.getEnabled() == 0) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "账号已停用，请联系管理员");
         }
         String token = jwtService.issue(user.getUsername(), user.getRole());
         return Map.of(

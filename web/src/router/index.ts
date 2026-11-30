@@ -1,23 +1,34 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getToken } from '../api/http'
+import { clearToken, fetchMe, getToken } from '../api/http'
 import LoginView from '../views/LoginView.vue'
 import HomeView from '../views/HomeView.vue'
+import UsersView from '../views/UsersView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: LoginView },
     { path: '/', component: HomeView, meta: { requiresAuth: true } },
+    { path: '/users', component: UsersView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !getToken()) {
     return '/login'
   }
   if (to.path === '/login' && getToken()) {
     return '/'
+  }
+  if (to.meta.requiresAdmin) {
+    try {
+      const me = await fetchMe()
+      if (me.role !== 'ADMIN') return '/'
+    } catch {
+      clearToken()
+      return '/login'
+    }
   }
   return true
 })
