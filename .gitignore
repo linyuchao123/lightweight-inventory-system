@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# WorkBuddy 项目数据与记忆（含 memory 笔记，不进 public 仓库）
+.workbuddy/
+
+# 后端构建产物
+target/
+*.log
+
+# 前端
+node_modules/
+dist/
+.vite/
+
+# 本地配置与凭据（不写入仓库）
+application-local.yml
+application-local.properties
+.env
+.env.local
