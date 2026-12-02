@@ -3,6 +3,7 @@ package com.example.inventory.document;
 import com.example.inventory.catalog.ProductMapper;
 import com.example.inventory.common.BusinessException;
 import com.example.inventory.stock.StockMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,14 +59,30 @@ public class ApprovalService {
             if (productMapper.findById(productId) == null) {
                 throw new BusinessException(HttpStatus.BAD_REQUEST, "明细引用的商品不存在，无法审核");
             }
-            int delta = inbound ? item.getQuantity() : -item.getQuantity();
-            stockMapper.ensureRow(productId, warehouseId);
-            int before = stockMapper.lockedQuantity(productId, warehouseId);
+            int quantity = item.getQuantity();
+            int delta = inbound ? quantity : -quantity;
+
+            // 条件原子增减是防超卖落点：先 UPDATE 拿行锁，锁顺序统一，避免并发死锁。
+            // 影响行数 0：出库即库存不足；入库说明尚无余额行。
             if (stockMapper.addDelta(productId, warehouseId, delta) == 0) {
-                throw new BusinessException(HttpStatus.CONFLICT, "库存不足");
+                if (!inbound) {
+                    throw new BusinessException(HttpStatus.CONFLICT, "库存不足");
+                }
+                try {
+                    stockMapper.insertBalance(productId, warehouseId, quantity);
+                } catch (DuplicateKeyException e) {
+                    // 并发下另一事务已建行，改为在其结果上继续累加。
+                    if (stockMapper.addDelta(productId, warehouseId, delta) == 0) {
+                        throw new BusinessException(HttpStatus.CONFLICT, "库存更新失败，请重试");
+                    }
+                }
             }
-            stockMapper.insertLedger(productId, warehouseId, changeType, item.getQuantity(),
-                    before, before + delta, document.getDocNo(), approvedBy);
+
+            // 当前读变动后余额（本事务已持有该行 X 锁），倒推变动前余额后写流水。
+            Integer after = stockMapper.lockedQuantity(productId, warehouseId);
+            int afterQty = after == null ? 0 : after;
+            stockMapper.insertLedger(productId, warehouseId, changeType, quantity,
+                    afterQty - delta, afterQty, document.getDocNo(), approvedBy);
         }
 
         Map<String, Object> result = new LinkedHashMap<>();

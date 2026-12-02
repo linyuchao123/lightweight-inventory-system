@@ -13,15 +13,16 @@ import java.util.Map;
 @Mapper
 public interface StockMapper {
 
-    /** 审核前确保（商品，仓库）有一行余额，供后续 FOR UPDATE 行锁串行化并发审核。 */
-    @Insert("INSERT IGNORE INTO stock_balance(product_id, warehouse_id, quantity) "
-            + "VALUES(#{productId}, #{warehouseId}, 0)")
-    int ensureRow(@Param("productId") long productId, @Param("warehouseId") long warehouseId);
+    /** 入库且尚无余额行时插入初始行；唯一键由 (product_id, warehouse_id) 保证。 */
+    @Insert("INSERT INTO stock_balance(product_id, warehouse_id, quantity) "
+            + "VALUES(#{productId}, #{warehouseId}, #{quantity})")
+    int insertBalance(@Param("productId") long productId, @Param("warehouseId") long warehouseId,
+                      @Param("quantity") int quantity);
 
-    /** 事务内行锁读取当前余额；调用前必须先 ensureRow。 */
+    /** 事务内当前读变动后余额；调用前该行已被条件 UPDATE / INSERT 持有 X 锁。 */
     @Select("SELECT quantity FROM stock_balance "
             + "WHERE product_id = #{productId} AND warehouse_id = #{warehouseId} FOR UPDATE")
-    int lockedQuantity(@Param("productId") long productId, @Param("warehouseId") long warehouseId);
+    Integer lockedQuantity(@Param("productId") long productId, @Param("warehouseId") long warehouseId);
 
     /**
      * 条件原子增减：只有 quantity + delta >= 0 才更新，返回影响行数。
