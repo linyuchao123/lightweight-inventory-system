@@ -200,7 +200,7 @@ async function remove(row: DocumentRecord): Promise<void> {
               <el-input-number v-model="(scope.row as DocumentLine).quantity" :min="1" :step="1" />
             </template>
           </el-table-column>
-          <el-table-column label="单价" width="150">
+          <el-table-column :label="type === 'PURCHASE' ? '采购单价' : '销售单价'" width="150">
             <template #default="scope">
               <el-input-number v-model="(scope.row as DocumentLine).unitPrice" :min="0" :precision="2" />
             </template>
@@ -224,10 +224,15 @@ async function remove(row: DocumentRecord): Promise<void> {
       </el-card>
 
       <el-card shadow="never" class="block">
-        <template #header>我的草稿（保存草稿不改变库存，需管理员审核后才生效）</template>
+        <template #header>单据列表（草稿可编辑 / 删除；已审核为终态，库存仅在审核时变动）</template>
         <el-table v-loading="loading" :data="records" border stripe>
           <el-table-column prop="docNo" label="单号" width="180" />
-          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="状态" width="100">
+            <template #default="scope">
+              <el-tag v-if="(scope.row as DocumentRecord).status === 'DRAFT'" type="warning" effect="plain">草稿</el-tag>
+              <el-tag v-else type="success" effect="plain">已审核</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="totalAmount" label="总额" width="120" />
           <el-table-column prop="createdBy" label="创建人" />
           <el-table-column label="操作" width="180">
