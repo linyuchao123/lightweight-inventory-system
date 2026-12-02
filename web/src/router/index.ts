@@ -6,6 +6,7 @@ import UsersView from '../views/UsersView.vue'
 import CatalogView from '../views/CatalogView.vue'
 import OrdersView from '../views/OrdersView.vue'
 import ApprovalView from '../views/ApprovalView.vue'
+import StockView from '../views/StockView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -16,6 +17,7 @@ const router = createRouter({
     { path: '/catalog', component: CatalogView, meta: { requiresAuth: true } },
     { path: '/orders', component: OrdersView, meta: { requiresAuth: true } },
     { path: '/approval', component: ApprovalView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/stock', component: StockView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
