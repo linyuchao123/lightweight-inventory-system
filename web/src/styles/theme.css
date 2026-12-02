@@ -1,0 +1,185 @@
+/* 轻量进销存 · 设计系统
+   由 design-taste-frontend 与 frontend-design 两个 skill 共同指导：
+   一个系统、等边距、单一强调色、细线分区、克制的微交互、无滚动渐显。 */
+
+:root {
+  /* 设计令牌 */
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --ink: #16241f;
+  --ink-soft: #3f4e47;
+  --muted: #5c6b63;
+  --line: #dde3dc;
+  --line-soft: #e9eee9;
+  --brand: #1e5a43;
+  --brand-deep: #143d2d;
+  --brand-tint: #e8f0eb;
+
+  --r-card: 10px;
+  --r-ctrl: 8px;
+
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", serif;
+  --font-num: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* Element Plus 主题覆盖：一个主色贯穿，不用默认蓝 */
+  --el-color-primary: #1e5a43;
+  --el-color-primary-light-3: #4e816c;
+  --el-color-primary-light-5: #7ba593;
+  --el-color-primary-light-7: #a9c7ba;
+  --el-color-primary-light-8: #c4dace;
+  --el-color-primary-light-9: #e8f0eb;
+  --el-color-primary-dark-2: #174532;
+  --el-color-success: #1e5a43;
+  --el-color-success-light-9: #e8f0eb;
+  --el-color-danger: #a8412c;
+  --el-color-warning: #9a6b1f;
+  --el-color-warning-light-9: #f7f0e0;
+  --el-text-color-primary: #16241f;
+  --el-text-color-regular: #3f4e47;
+  --el-text-color-secondary: #5c6b63;
+  --el-text-color-placeholder: #8a968f;
+  --el-border-color: #dde3dc;
+  --el-border-color-light: #e9eee9;
+  --el-border-color-lighter: #eef2ee;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f5f6f2;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: 15px;
+  --el-box-shadow-light: 0 1px 2px rgba(22, 36, 31, .04);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { margin: 0; min-height: 100%; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--brand); text-decoration: none; }
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* 一次入场，之后页面静止；不使用滚动渐显 */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.enter { animation: rise-in 700ms var(--ease) both; }
+
+/* 卡片：1px 细线、无阴影、统一圆角，避免所有元素套同一灰阴影 */
+.el-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: none;
+  background: var(--surface);
+}
+
+.el-card__header {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 18px 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.el-card__body { padding: 24px; }
+
+/* 表格：数字对齐、表头轻底色、细线分区 */
+.el-table { font-variant-numeric: tabular-nums; }
+
+.el-table th.el-table__cell {
+  background: #f8faf7;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.el-table .el-table__cell { border-bottom: 1px solid var(--line-soft); }
+.el-table__row:hover > td.el-table__cell { background: #f7faf7 !important; }
+
+/* 按钮微交互：hover 抬 1px、按下沉 1px */
+.el-button {
+  font-weight: 500;
+  transition: transform var(--m-in) var(--ease),
+    background-color var(--m-in) var(--ease),
+    border-color var(--m-in) var(--ease);
+}
+
+.el-button:hover { transform: translateY(-1px); }
+.el-button:active { transform: translateY(1px) scale(.985); }
+
+/* 输入控件 */
+.el-input__wrapper, .el-select__wrapper {
+  border-radius: var(--r-ctrl);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 2px var(--brand) inset;
+}
+
+.el-tag { border-radius: 6px; font-weight: 500; }
+
+.el-descriptions__label.el-descriptions__cell.is-bordered-label {
+  background: #f8faf7;
+  color: var(--muted);
+}
+
+/* 业务页统一：AppShell 已提供侧栏与顶栏，页内自带的标题栏与整屏高度需要收编。
+   统一加 .shell .shell-inner 前缀提高特异性：各业务页用的是 scoped
+   `.page[data-v]` / `.header[data-v]` / `.muted[data-v]`，裸 `.page` 选择器
+   与它们特异性相同、但加载更早，会被覆盖成旧的 100vh / 白色标题栏 / 灰色文字。 */
+.shell .shell-inner .page,
+.shell .shell-inner .home { min-height: 0; background: transparent; }
+
+.shell .shell-inner .page > .el-header,
+.shell .shell-inner .home > .el-header { display: none; }
+
+.shell .shell-inner .page > .el-main,
+.shell .shell-inner .home > .el-main {
+  padding: 28px 32px 56px;
+  background: transparent;
+  overflow: visible; /* 交由页面统一滚动，避免 el-main 内再出现嵌套滚动条 */
+}
+
+.shell .shell-inner .page .block { margin-bottom: 20px; }
+.shell .shell-inner .page .card-header { display: flex; align-items: center; justify-content: space-between; }
+.shell .shell-inner .page .hint,
+.shell .shell-inner .home .hint { color: var(--muted); font-size: 13px; }
+.muted, .shell .shell-inner .page .muted { color: var(--muted); }
+
+/* 数字与单号：等宽对齐，像台账 */
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .page > .el-main, .home > .el-main { padding: 20px 16px 40px; }
+  .el-card__header, .el-card__body { padding: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter { animation: none; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
