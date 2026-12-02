@@ -43,9 +43,21 @@ class PartyApiTest extends ApiTestSupport {
         return rest.exchange(uri, HttpMethod.GET, with(token, null), List.class);
     }
 
+    /** 库里可能有 UAT 演示档案，断言必须按本测试自建的 UAT04 前缀过滤，不能假设全表只有自己的数据。 */
     @SuppressWarnings("unchecked")
-    private Map<String, Object> firstRow(ResponseEntity<List> response) {
-        return (Map<String, Object>) response.getBody().get(0);
+    private List<Map<String, Object>> rows(ResponseEntity<List> response) {
+        return (List<Map<String, Object>>) (List<?>) response.getBody();
+    }
+
+    private Map<String, Object> findByName(ResponseEntity<List> response, String name) {
+        return rows(response).stream()
+                .filter(row -> name.equals(row.get("name")))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("列表中未找到档案: " + name));
+    }
+
+    private boolean hasName(ResponseEntity<List> response, String name) {
+        return rows(response).stream().anyMatch(row -> name.equals(row.get("name")));
     }
 
     @Test
@@ -60,15 +72,12 @@ class PartyApiTest extends ApiTestSupport {
 
         ResponseEntity<List> suppliers = list(token, "SUPPLIER");
         assertThat(suppliers.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(suppliers.getBody()).hasSize(1);
-        Map<String, Object> row = firstRow(suppliers);
-        assertThat(row.get("name")).isEqualTo("UAT04-供应商甲");
+        Map<String, Object> row = findByName(suppliers, "UAT04-供应商甲");
         assertThat(row.get("contact")).isEqualTo("张三");
         assertThat(row.get("phone")).isEqualTo("13800000000");
 
         ResponseEntity<List> customers = list(token, "CUSTOMER");
-        assertThat(customers.getBody()).hasSize(1);
-        assertThat(firstRow(customers).get("name")).isEqualTo("UAT04-客户甲");
+        assertThat(findByName(customers, "UAT04-客户甲")).isNotNull();
     }
 
     @Test
@@ -80,7 +89,7 @@ class PartyApiTest extends ApiTestSupport {
         ResponseEntity<Map> updated = rest.exchange(url("/api/parties/" + id), HttpMethod.PUT,
                 with(token, Map.of("name", "UAT04-新名称", "contact", "李四", "phone", "13900000000")), Map.class);
         assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(firstRow(list(token, "SUPPLIER")).get("contact")).isEqualTo("李四");
+        assertThat(findByName(list(token, "SUPPLIER"), "UAT04-新名称").get("contact")).isEqualTo("李四");
     }
 
     @Test
@@ -92,7 +101,7 @@ class PartyApiTest extends ApiTestSupport {
         ResponseEntity<Map> deleted = rest.exchange(url("/api/parties/" + id), HttpMethod.DELETE,
                 with(token, null), Map.class);
         assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(list(token, "CUSTOMER").getBody()).isEmpty();
+        assertThat(hasName(list(token, "CUSTOMER"), "UAT04-待删除")).isFalse();
     }
 
     @Test

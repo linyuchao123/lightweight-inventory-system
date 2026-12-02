@@ -31,6 +31,10 @@ public interface WarehouseMapper {
     @ResultMap("warehouseResult")
     List<Warehouse> search(@Param("keyword") String keyword);
 
+    @Select("SELECT " + COLUMNS + " FROM warehouse WHERE id = #{id}")
+    @ResultMap("warehouseResult")
+    Warehouse findById(@Param("id") long id);
+
     @Select("SELECT COUNT(*) FROM warehouse WHERE code = #{code}")
     long countByCode(@Param("code") String code);
 
