@@ -31,6 +31,7 @@ const MENU_ROUTES: Record<string, string> = {
   catalog: '/catalog',
   catalogView: '/catalog',
   orders: '/orders',
+  approval: '/approval',
 }
 
 // 操作员没有「档案维护」（增/改/删）入口，但按 2.3 权限矩阵对档案只读可用，

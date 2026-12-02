@@ -65,3 +65,18 @@ export function updateDocument(id: number, payload: SaveDocumentPayload): Promis
 export function deleteDocument(id: number): Promise<{ id: number; message: string }> {
   return request<{ id: number; message: string }>(`/api/documents/${id}`, { method: 'DELETE' })
 }
+
+export interface ApprovalResult {
+  id: number
+  docNo: string
+  type: DocumentType
+  status: string
+  approvedBy: string
+}
+
+export function approveDocument(id: number): Promise<ApprovalResult> {
+  return request<ApprovalResult>(`/api/documents/${id}/approve`, {
+    method: 'POST',
+    body: '{}',
+  })
+}

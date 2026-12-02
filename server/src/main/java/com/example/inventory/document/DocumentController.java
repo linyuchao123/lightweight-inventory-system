@@ -1,5 +1,6 @@
 package com.example.inventory.document;
 
+import com.example.inventory.auth.AdminOnly;
 import com.example.inventory.document.dto.SaveDocumentRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -21,9 +22,11 @@ import java.util.Map;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final ApprovalService approvalService;
 
-    public DocumentController(DocumentService documentService) {
+    public DocumentController(DocumentService documentService, ApprovalService approvalService) {
         this.documentService = documentService;
+        this.approvalService = approvalService;
     }
 
     @GetMapping
@@ -55,6 +58,13 @@ public class DocumentController {
     public Map<String, Object> delete(@PathVariable long id, HttpServletRequest request) {
         documentService.delete(id, username(request));
         return Map.of("id", id, "message", "已删除");
+    }
+
+    /** 管理员审核：草稿 → 已审核，同时改库存并写流水；操作员无权访问。 */
+    @PostMapping("/{id}/approve")
+    @AdminOnly
+    public Map<String, Object> approve(@PathVariable long id, HttpServletRequest request) {
+        return approvalService.approve(id, username(request));
     }
 
     private String username(HttpServletRequest request) {
