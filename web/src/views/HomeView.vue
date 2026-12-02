@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { clearToken, fetchMe, logout, type CurrentUser } from '../api/http'
@@ -11,6 +11,7 @@ const leaving = ref(false)
 const MENU_LABELS: Record<string, string> = {
   dashboard: '经营看板',
   catalog: '档案维护',
+  catalogView: '档案查看',
   approval: '单据审核',
   users: '用户管理',
   audit: '操作留痕',
@@ -28,7 +29,17 @@ const ROLE_LABELS: Record<string, string> = {
 const MENU_ROUTES: Record<string, string> = {
   users: '/users',
   catalog: '/catalog',
+  catalogView: '/catalog',
 }
+
+// 操作员没有「档案维护」（增/改/删）入口，但按 2.3 权限矩阵对档案只读可用，
+// 因此补一个指向同一 /catalog 只读页的「档案查看」入口；页面内按角色隐藏维护按钮。
+const displayMenus = computed<string[]>(() => {
+  if (!me.value) return []
+  return me.value.role === 'OPERATOR'
+    ? [...me.value.menus, 'catalogView']
+    : me.value.menus
+})
 
 onMounted(async () => {
   try {
@@ -71,7 +82,7 @@ function roleLabel(): string {
         <template #header>当前可用功能入口</template>
         <p class="hint">按角色显示；已实现的功能入口可点击进入，其余页面由后续工单实现。</p>
         <el-space v-if="me" wrap>
-          <template v-for="item in me.menus" :key="item">
+          <template v-for="item in displayMenus" :key="item">
             <router-link v-if="MENU_ROUTES[item]" :to="MENU_ROUTES[item]" class="menu-link">
               <el-tag type="success" effect="plain">{{ MENU_LABELS[item] ?? item }} →</el-tag>
             </router-link>
