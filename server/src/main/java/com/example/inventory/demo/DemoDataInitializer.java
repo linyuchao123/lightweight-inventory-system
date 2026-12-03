@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 
 /**
- * 演示数据：按需求说明第八章预置基础档案与期初库存余额，供人工 UAT 走完整使用故事。
+ * 演示数据：按需求说明第八章预置档案与期初库存余额，供人工 UAT 走完整使用故事。
  * 一律按固定编码 / 名称幂等插入，已存在则跳过，不覆盖用户 UAT 期间产生的数据。
  * 管理员与操作员账号由 DataInitializer 预置，主仓库由 WarehouseInitializer 预置。
  */
@@ -45,18 +45,14 @@ public class DemoDataInitializer implements ApplicationRunner {
     }
 
     private void ensureParty(String type, String name) {
-        Integer existing = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM party WHERE type = ? AND name = ?", Integer.class, type, name);
-        if (existing != null && existing == 0) {
+        if (count("SELECT COUNT(*) FROM party WHERE type = ? AND name = ?", type, name) == 0) {
             jdbc.update("INSERT INTO party(type, name, contact, phone) VALUES(?, ?, '', '')",
                     type, name);
         }
     }
 
     private void ensureProduct(String code, String name, String unit, double referencePrice, int safetyStock) {
-        Integer existing = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM product WHERE code = ?", Integer.class, code);
-        if (existing != null && existing == 0) {
+        if (count("SELECT COUNT(*) FROM product WHERE code = ?", code) == 0) {
             jdbc.update("INSERT INTO product(code, name, spec, unit, reference_price, safety_stock) "
                             + "VALUES(?, ?, '', ?, ?, ?)",
                     code, name, unit, BigDecimal.valueOf(referencePrice), safetyStock);
@@ -71,17 +67,15 @@ public class DemoDataInitializer implements ApplicationRunner {
         if (productId == null || warehouseId == null) {
             return;
         }
-        Integer existing = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM stock_balance WHERE product_id = ? AND warehouse_id = ?",
-                Integer.class, productId, warehouseId);
-        if (existing != null && existing == 0) {
+        if (count("SELECT COUNT(*) FROM stock_balance WHERE product_id = ? AND warehouse_id = ?",
+                productId, warehouseId) == 0) {
             jdbc.update("INSERT INTO stock_balance(product_id, warehouse_id, quantity) VALUES(?, ?, ?)",
                     productId, warehouseId, quantity);
         }
     }
 
-    private int count(String sql) {
-        Integer value = jdbc.queryForObject(sql, Integer.class);
+    private int count(String sql, Object... args) {
+        Integer value = jdbc.queryForObject(sql, Integer.class, args);
         return value == null ? 0 : value;
     }
 }
