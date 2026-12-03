@@ -1,8 +1,10 @@
 package com.example.inventory.catalog;
 
+import com.example.inventory.audit.AuditService;
 import com.example.inventory.auth.AdminOnly;
 import com.example.inventory.catalog.dto.CreateWarehouseRequest;
 import com.example.inventory.common.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +22,11 @@ import java.util.Map;
 public class WarehouseController {
 
     private final WarehouseMapper warehouseMapper;
+    private final AuditService auditService;
 
-    public WarehouseController(WarehouseMapper warehouseMapper) {
+    public WarehouseController(WarehouseMapper warehouseMapper, AuditService auditService) {
         this.warehouseMapper = warehouseMapper;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -35,7 +39,8 @@ public class WarehouseController {
 
     @PostMapping
     @AdminOnly
-    public Map<String, Object> create(@Valid @RequestBody CreateWarehouseRequest request) {
+    public Map<String, Object> create(@Valid @RequestBody CreateWarehouseRequest request,
+                                      HttpServletRequest httpRequest) {
         if (warehouseMapper.countByCode(request.getCode()) > 0) {
             throw new BusinessException(HttpStatus.CONFLICT, "仓库编码已存在");
         }
@@ -46,6 +51,8 @@ public class WarehouseController {
         // 默认主仓库由 WarehouseInitializer 唯一预置，新增仓库一律不设默认。
         warehouse.setIsDefault(0);
         warehouseMapper.insert(warehouse);
+        auditService.record(AuditService.WAREHOUSE_CREATE, username(httpRequest),
+                "新增仓库 " + warehouse.getCode());
         return toMap(warehouse);
     }
 
@@ -56,5 +63,9 @@ public class WarehouseController {
                 "name", warehouse.getName(),
                 "location", warehouse.getLocation(),
                 "isDefault", warehouse.getIsDefault());
+    }
+
+    private String username(HttpServletRequest request) {
+        return String.valueOf(request.getAttribute("username"));
     }
 }

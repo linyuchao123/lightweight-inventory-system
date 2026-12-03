@@ -111,3 +111,15 @@ CREATE TABLE IF NOT EXISTS stock_ledger (
     KEY idx_ledger_doc (doc_no),
     KEY idx_ledger_product (product_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- 操作留痕：记录登录、审核、档案变更等系统操作，是与库存流水不同的审计概念。
+CREATE TABLE IF NOT EXISTS audit_log (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    action_type VARCHAR(32)  NOT NULL,
+    operator    VARCHAR(64)  NOT NULL,
+    detail      VARCHAR(255) NOT NULL DEFAULT '',
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_audit_type (action_type),
+    KEY idx_audit_created (created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

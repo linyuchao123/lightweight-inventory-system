@@ -1,9 +1,11 @@
 package com.example.inventory.catalog;
 
+import com.example.inventory.audit.AuditService;
 import com.example.inventory.auth.AdminOnly;
 import com.example.inventory.catalog.dto.CreatePartyRequest;
 import com.example.inventory.catalog.dto.UpdatePartyRequest;
 import com.example.inventory.common.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,10 +29,13 @@ public class PartyController {
 
     private final PartyMapper partyMapper;
     private final ReferenceGuard referenceGuard;
+    private final AuditService auditService;
 
-    public PartyController(PartyMapper partyMapper, ReferenceGuard referenceGuard) {
+    public PartyController(PartyMapper partyMapper, ReferenceGuard referenceGuard,
+                           AuditService auditService) {
         this.partyMapper = partyMapper;
         this.referenceGuard = referenceGuard;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -56,30 +61,36 @@ public class PartyController {
 
     @PostMapping
     @AdminOnly
-    public Map<String, Object> create(@Valid @RequestBody CreatePartyRequest request) {
+    public Map<String, Object> create(@Valid @RequestBody CreatePartyRequest request,
+                                      HttpServletRequest httpRequest) {
         Party party = new Party();
         party.setType(request.getType());
         fill(party, request.getName(), request.getContact(), request.getPhone());
         partyMapper.insert(party);
+        auditService.record(AuditService.PARTY_CREATE, username(httpRequest),
+                "新增档案 " + party.getName());
         return toMap(party);
     }
 
     @PutMapping("/{id}")
     @AdminOnly
     public Map<String, Object> update(@PathVariable long id,
-                                      @Valid @RequestBody UpdatePartyRequest request) {
+                                      @Valid @RequestBody UpdatePartyRequest request,
+                                      HttpServletRequest httpRequest) {
         Party party = partyMapper.findById(id);
         if (party == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "档案不存在");
         }
         fill(party, request.getName(), request.getContact(), request.getPhone());
         partyMapper.update(party);
+        auditService.record(AuditService.PARTY_UPDATE, username(httpRequest),
+                "修改档案 " + party.getName());
         return toMap(party);
     }
 
     @DeleteMapping("/{id}")
     @AdminOnly
-    public Map<String, Object> delete(@PathVariable long id) {
+    public Map<String, Object> delete(@PathVariable long id, HttpServletRequest httpRequest) {
         Party party = partyMapper.findById(id);
         if (party == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "档案不存在");
@@ -90,6 +101,8 @@ public class PartyController {
                     "该档案已被单据引用，请先处理关联单据");
         }
         partyMapper.delete(id);
+        auditService.record(AuditService.PARTY_DELETE, username(httpRequest),
+                "删除档案 #" + id);
         return Map.of("id", id, "message", "已删除");
     }
 
@@ -106,5 +119,9 @@ public class PartyController {
                 "name", party.getName(),
                 "contact", party.getContact(),
                 "phone", party.getPhone());
+    }
+
+    private String username(HttpServletRequest request) {
+        return String.valueOf(request.getAttribute("username"));
     }
 }

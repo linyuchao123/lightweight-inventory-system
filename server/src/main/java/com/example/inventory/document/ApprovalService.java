@@ -1,5 +1,6 @@
 package com.example.inventory.document;
 
+import com.example.inventory.audit.AuditService;
 import com.example.inventory.catalog.ProductMapper;
 import com.example.inventory.common.BusinessException;
 import com.example.inventory.stock.StockMapper;
@@ -23,13 +24,16 @@ public class ApprovalService {
     private final DocumentMapper documentMapper;
     private final ProductMapper productMapper;
     private final StockMapper stockMapper;
+    private final AuditService auditService;
 
     public ApprovalService(DocumentService documentService, DocumentMapper documentMapper,
-                           ProductMapper productMapper, StockMapper stockMapper) {
+                           ProductMapper productMapper, StockMapper stockMapper,
+                           AuditService auditService) {
         this.documentService = documentService;
         this.documentMapper = documentMapper;
         this.productMapper = productMapper;
         this.stockMapper = stockMapper;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -84,6 +88,12 @@ public class ApprovalService {
             stockMapper.insertLedger(productId, warehouseId, changeType, quantity,
                     afterQty - delta, afterQty, document.getDocNo(), approvedBy);
         }
+
+        // 审核成功后写操作留痕；它与库存流水是不同的审计概念。
+        // 放在同一事务内：审核失败回滚时，这条留痕也一并回滚。
+        String docLabel = inbound ? "采购入库单" : "销售出库单";
+        auditService.record(AuditService.APPROVE, approvedBy,
+                "审核" + docLabel + " " + document.getDocNo());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", document.getId());

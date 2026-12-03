@@ -1,5 +1,6 @@
 package com.example.inventory.auth;
 
+import com.example.inventory.audit.AuditService;
 import com.example.inventory.common.BusinessException;
 import com.example.inventory.user.User;
 import com.example.inventory.user.UserMapper;
@@ -23,22 +24,27 @@ public class AuthService {
 
     private final UserMapper userMapper;
     private final JwtService jwtService;
+    private final AuditService auditService;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public AuthService(UserMapper userMapper, JwtService jwtService) {
+    public AuthService(UserMapper userMapper, JwtService jwtService, AuditService auditService) {
         this.userMapper = userMapper;
         this.jwtService = jwtService;
+        this.auditService = auditService;
     }
 
     public Map<String, Object> login(String username, String password) {
         User user = userMapper.findByUsername(username);
         if (user == null || !encoder.matches(password, user.getPasswordHash())) {
+            auditService.record(AuditService.LOGIN_FAILED, username, "登录失败：用户名或密码错误");
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "用户名或密码错误");
         }
         if (user.getEnabled() == null || user.getEnabled() == 0) {
+            auditService.record(AuditService.LOGIN_FAILED, username, "登录失败：账号已停用");
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "账号已停用，请联系管理员");
         }
         String token = jwtService.issue(user.getUsername(), user.getRole());
+        auditService.record(AuditService.LOGIN, username, "登录成功");
         return Map.of(
                 "token", token,
                 "username", user.getUsername(),

@@ -24,6 +24,7 @@ const SHORTCUTS = [
   { key: 'catalogView', label: '档案查看', mark: '档', desc: '只读查看商品、往来单位与仓库', path: '/catalog' },
   { key: 'users', label: '用户管理', mark: '户', desc: '新增与停用账号', path: '/users' },
   { key: 'dashboard', label: '经营看板', mark: '看', desc: '今日进出、库存与预警总览', path: '/dashboard' },
+  { key: 'audit', label: '操作留痕', mark: '痕', desc: '查询登录、审核与档案变更记录', path: '/audit' },
 ]
 
 const visibleShortcuts = computed(() => {
