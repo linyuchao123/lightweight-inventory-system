@@ -56,14 +56,31 @@ public interface StockMapper {
     List<Map<String, Object>> balances(@Param("productId") Long productId,
                                        @Param("warehouseId") Long warehouseId);
 
-    @Select("<script>SELECT id, product_id AS productId, warehouse_id AS warehouseId, "
-            + "change_type AS changeType, quantity AS quantity, before_qty AS beforeQty, "
-            + "after_qty AS afterQty, doc_no AS docNo, approved_by AS approvedBy, "
-            + "created_at AS createdAt "
-            + "FROM stock_ledger WHERE 1 = 1 "
-            + "<if test='docNo != null'> AND doc_no = #{docNo}</if> "
-            + "<if test='productId != null'> AND product_id = #{productId}</if> "
-            + "ORDER BY id</script>")
+    /**
+     * 库存流水查询：可按单据号、商品、仓库、变动类型与自然日范围筛选。
+     * LEFT JOIN 档案取名称，保证档案被清理后历史流水仍可追溯；排序按 id 升序（最早在前），
+     * 首页与查询页各自决定展示顺序，避免改动既有调用方的语义。
+     */
+    @Select("<script>SELECT l.id, l.product_id AS productId, p.name AS productName, "
+            + "l.warehouse_id AS warehouseId, w.name AS warehouseName, "
+            + "l.change_type AS changeType, l.quantity AS quantity, l.before_qty AS beforeQty, "
+            + "l.after_qty AS afterQty, l.doc_no AS docNo, l.approved_by AS approvedBy, "
+            + "l.created_at AS createdAt "
+            + "FROM stock_ledger l "
+            + "LEFT JOIN product p ON p.id = l.product_id "
+            + "LEFT JOIN warehouse w ON w.id = l.warehouse_id "
+            + "WHERE 1 = 1 "
+            + "<if test='docNo != null'> AND l.doc_no = #{docNo}</if> "
+            + "<if test='productId != null'> AND l.product_id = #{productId}</if> "
+            + "<if test='warehouseId != null'> AND l.warehouse_id = #{warehouseId}</if> "
+            + "<if test='changeType != null'> AND l.change_type = #{changeType}</if> "
+            + "<if test='startDate != null'> AND DATE(l.created_at) &gt;= #{startDate}</if> "
+            + "<if test='endDate != null'> AND DATE(l.created_at) &lt;= #{endDate}</if> "
+            + "ORDER BY l.id</script>")
     List<Map<String, Object>> ledgers(@Param("docNo") String docNo,
-                                      @Param("productId") Long productId);
+                                      @Param("productId") Long productId,
+                                      @Param("warehouseId") Long warehouseId,
+                                      @Param("changeType") String changeType,
+                                      @Param("startDate") String startDate,
+                                      @Param("endDate") String endDate);
 }

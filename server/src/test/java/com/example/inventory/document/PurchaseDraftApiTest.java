@@ -107,6 +107,17 @@ class PurchaseDraftApiTest extends ApiTestSupport {
         return (List<Map<String, Object>>) response.getBody().get("items");
     }
 
+    /**
+     * 管理员的列表是全库数据，可能包含用户 UAT 留下的演示单据。
+     * 断言只统计本测试账号（uat6_ 前缀）创建的单据，避免依赖「库里没有别的数据」。
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> ownDocuments(ResponseEntity<List> response) {
+        return ((List<Map<String, Object>>) (List<?>) response.getBody()).stream()
+                .filter(row -> String.valueOf(row.get("createdBy")).startsWith("uat6_"))
+                .toList();
+    }
+
     private double amount(Object value) {
         return ((Number) value).doubleValue();
     }
@@ -164,7 +175,7 @@ class PurchaseDraftApiTest extends ApiTestSupport {
 
         ResponseEntity<List> list = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(token, null), List.class);
-        assertThat(list.getBody()).hasSize(1);
+        assertThat(ownDocuments(list)).hasSize(1);
     }
 
     @Test
@@ -219,9 +230,9 @@ class PurchaseDraftApiTest extends ApiTestSupport {
 
         ResponseEntity<List> operatorList = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(operator, null), List.class);
-        assertThat(operatorList.getBody()).hasSize(1);
+        assertThat(ownDocuments(operatorList)).hasSize(1);
         ResponseEntity<List> adminList = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(admin, null), List.class);
-        assertThat(adminList.getBody()).hasSize(2);
+        assertThat(ownDocuments(adminList)).hasSize(2);
     }
 }

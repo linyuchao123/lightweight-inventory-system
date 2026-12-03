@@ -11,7 +11,9 @@ export interface StockBalance {
 export interface StockLedger {
   id: number
   productId: number
+  productName?: string
   warehouseId: number
+  warehouseName?: string
   changeType: 'IN' | 'OUT'
   quantity: number
   beforeQty: number
@@ -19,6 +21,15 @@ export interface StockLedger {
   docNo: string
   approvedBy: string
   createdAt: string | number | number[]
+}
+
+export interface LedgerQuery {
+  docNo?: string
+  productId?: number
+  warehouseId?: number
+  changeType?: 'IN' | 'OUT' | ''
+  startDate?: string
+  endDate?: string
 }
 
 export function listBalances(productId?: number, warehouseId?: number): Promise<StockBalance[]> {
@@ -29,10 +40,14 @@ export function listBalances(productId?: number, warehouseId?: number): Promise<
   return request<StockBalance[]>(`/api/stock/balances${query}`)
 }
 
-export function listLedgers(docNo?: string, productId?: number): Promise<StockLedger[]> {
+export function listLedgers(query: LedgerQuery = {}): Promise<StockLedger[]> {
   const params = new URLSearchParams()
-  if (docNo) params.set('docNo', docNo)
-  if (productId) params.set('productId', String(productId))
-  const query = params.toString() ? `?${params}` : ''
-  return request<StockLedger[]>(`/api/stock/ledgers${query}`)
+  if (query.docNo) params.set('docNo', query.docNo)
+  if (query.productId) params.set('productId', String(query.productId))
+  if (query.warehouseId) params.set('warehouseId', String(query.warehouseId))
+  if (query.changeType) params.set('changeType', query.changeType)
+  if (query.startDate) params.set('startDate', query.startDate)
+  if (query.endDate) params.set('endDate', query.endDate)
+  const suffix = params.toString() ? `?${params}` : ''
+  return request<StockLedger[]>(`/api/stock/ledgers${suffix}`)
 }

@@ -48,7 +48,7 @@ async function loadOptions(): Promise<void> {
 async function loadLedgers(): Promise<void> {
   ledgerLoading.value = true
   try {
-    ledgers.value = await listLedgers(undefined, selectedProductId.value ?? undefined)
+    ledgers.value = await listLedgers({ productId: selectedProductId.value ?? undefined })
   } catch (error) {
     showError(error)
   } finally {

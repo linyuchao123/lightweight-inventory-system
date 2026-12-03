@@ -27,7 +27,17 @@ public class StockController {
 
     @GetMapping("/ledgers")
     public List<Map<String, Object>> ledgers(@RequestParam(required = false) String docNo,
-                                              @RequestParam(required = false) Long productId) {
-        return stockMapper.ledgers(docNo, productId);
+                                              @RequestParam(required = false) Long productId,
+                                              @RequestParam(required = false) Long warehouseId,
+                                              @RequestParam(required = false) String changeType,
+                                              @RequestParam(required = false) String startDate,
+                                              @RequestParam(required = false) String endDate) {
+        return stockMapper.ledgers(blankToNull(docNo), productId, warehouseId,
+                blankToNull(changeType), blankToNull(startDate), blankToNull(endDate));
+    }
+
+    /** 空串不当作筛选条件，避免前端清空输入后查出空结果。 */
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }
