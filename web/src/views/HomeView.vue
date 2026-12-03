@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { fetchMe, type CurrentUser } from '../api/http'
 import { listDocuments } from '../api/documents'
 import { listBalances, listLedgers, type StockLedger } from '../api/stock'
+import { getDashboard, type DashboardSummary } from '../api/dashboard'
 
 const router = useRouter()
 const me = ref<CurrentUser | null>(null)
@@ -12,6 +13,7 @@ const drafts = ref<number | null>(null)
 const balanceRows = ref<number | null>(null)
 const ledgerCount = ref<number | null>(null)
 const recent = ref<StockLedger[]>([])
+const dashboard = ref<DashboardSummary | null>(null)
 const loading = ref(true)
 
 const SHORTCUTS = [
@@ -21,6 +23,7 @@ const SHORTCUTS = [
   { key: 'catalog', label: '档案维护', mark: '档', desc: '商品、往来单位与仓库', path: '/catalog' },
   { key: 'catalogView', label: '档案查看', mark: '档', desc: '只读查看商品、往来单位与仓库', path: '/catalog' },
   { key: 'users', label: '用户管理', mark: '户', desc: '新增与停用账号', path: '/users' },
+  { key: 'dashboard', label: '经营看板', mark: '看', desc: '今日进出、库存与预警总览', path: '/dashboard' },
 ]
 
 const visibleShortcuts = computed(() => {
@@ -38,20 +41,31 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
-function format(value: number | null): string {
-  return value === null ? '—' : String(value)
+function format(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : String(value)
+}
+
+function money(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : `¥${Number(value).toFixed(2)}`
 }
 
 onMounted(async () => {
   try {
-    const [user, draftList, balances, ledgers] = await Promise.all([
-      fetchMe(), listDocuments(undefined, 'DRAFT'), listBalances(), listLedgers(),
-    ])
+    const user = await fetchMe()
     me.value = user
+    const [draftList, balances, ledgers] = await Promise.all([
+      listDocuments(undefined, 'DRAFT'),
+      listBalances(),
+      listLedgers(),
+    ])
     drafts.value = draftList.length
     balanceRows.value = balances.length
     ledgerCount.value = ledgers.length
     recent.value = ledgers.slice(-5).reverse()
+    // 经营看板仅管理员可用；操作员不请求该接口，也不展示这四项数字。
+    if (user.role === 'ADMIN') {
+      dashboard.value = await getDashboard()
+    }
   } catch (error) {
     ElMessage.error((error as Error).message)
   } finally {
@@ -68,21 +82,45 @@ onMounted(async () => {
     </section>
 
     <section v-loading="loading" class="metrics">
-      <div class="metric">
-        <span class="metric-label">待审核草稿</span>
-        <strong class="metric-value num">{{ format(drafts) }}</strong>
-        <span class="metric-note">草稿不改库存，需审核生效</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">库存余额记录</span>
-        <strong class="metric-value num">{{ format(balanceRows) }}</strong>
-        <span class="metric-note">按商品与仓库维度</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">库存流水</span>
-        <strong class="metric-value num">{{ format(ledgerCount) }}</strong>
-        <span class="metric-note">每次审核产生一条</span>
-      </div>
+      <template v-if="me?.role === 'ADMIN'">
+        <div class="metric">
+          <span class="metric-label">今日入库金额</span>
+          <strong class="metric-value num">{{ money(dashboard?.todayInboundAmount) }}</strong>
+          <span class="metric-note">按审核时间，已审核采购入库单</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">今日出库金额</span>
+          <strong class="metric-value num">{{ money(dashboard?.todayOutboundAmount) }}</strong>
+          <span class="metric-note">按审核时间，已审核销售出库单</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">库存总金额</span>
+          <strong class="metric-value num">{{ money(dashboard?.stockTotalAmount) }}</strong>
+          <span class="metric-note">库存余额 × 参考单价，实时值</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">预警商品数量</span>
+          <strong class="metric-value num">{{ format(dashboard?.alertProductCount) }}</strong>
+          <span class="metric-note">与库存预警列表一致</span>
+        </div>
+      </template>
+      <template v-else>
+        <div class="metric">
+          <span class="metric-label">待审核草稿</span>
+          <strong class="metric-value num">{{ format(drafts) }}</strong>
+          <span class="metric-note">草稿不改库存，需审核生效</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">库存余额记录</span>
+          <strong class="metric-value num">{{ format(balanceRows) }}</strong>
+          <span class="metric-note">按商品与仓库维度</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">库存流水</span>
+          <strong class="metric-value num">{{ format(ledgerCount) }}</strong>
+          <span class="metric-note">每次审核产生一条</span>
+        </div>
+      </template>
     </section>
 
     <section class="section">
@@ -146,6 +184,7 @@ onMounted(async () => {
 
 .metric {
   flex: 1;
+  min-width: 0;
   padding: 22px 24px;
   border-right: 1px solid var(--line);
   display: flex;
@@ -155,8 +194,9 @@ onMounted(async () => {
 
 .metric:last-child { border-right: none; }
 .metric-label { font-size: 13px; color: var(--muted); }
-.metric-value { font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
-.metric-note { font-size: 12px; color: var(--muted); }
+.metric-value { font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
+.metric-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 .section { margin-bottom: 40px; }
 .section-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; }
@@ -232,6 +272,10 @@ onMounted(async () => {
 .ledger-by { width: 100px; text-align: right; color: var(--muted); }
 .empty { padding: 24px; margin: 0; color: var(--muted); font-size: 13px; }
 
+@media (max-width: 900px) {
+  .metrics { flex-wrap: wrap; }
+  .metric { flex: 0 0 50%; border-bottom: 1px solid var(--line); }
+}
 @media (max-width: 720px) {
   .metrics { flex-direction: column; }
   .metric { border-right: none; border-bottom: 1px solid var(--line); }

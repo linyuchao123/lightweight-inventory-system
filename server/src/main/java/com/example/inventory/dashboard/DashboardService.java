@@ -1,0 +1,29 @@
+package com.example.inventory.dashboard;
+
+import com.example.inventory.stock.StockMapper;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** 经营看板汇总：预警商品数量直接复用库存预警查询，保证两处口径完全一致。 */
+@Service
+public class DashboardService {
+
+    private final DashboardMapper dashboardMapper;
+    private final StockMapper stockMapper;
+
+    public DashboardService(DashboardMapper dashboardMapper, StockMapper stockMapper) {
+        this.dashboardMapper = dashboardMapper;
+        this.stockMapper = stockMapper;
+    }
+
+    public Map<String, Object> summary() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("todayInboundAmount", dashboardMapper.todayInboundAmount());
+        result.put("todayOutboundAmount", dashboardMapper.todayOutboundAmount());
+        result.put("stockTotalAmount", dashboardMapper.stockTotalAmount());
+        result.put("alertProductCount", stockMapper.alerts().size());
+        return result;
+    }
+}

@@ -27,6 +27,7 @@ const ROUTES: Record<string, string> = {
   stock: '/stock',
   ledger: '/ledger',
   alerts: '/alerts',
+  dashboard: '/dashboard',
   catalog: '/catalog',
   catalogView: '/catalog',
   users: '/users',
@@ -46,6 +47,7 @@ const TITLES: Record<string, string> = {
   '/stock': '库存查询',
   '/ledger': '库存流水',
   '/alerts': '库存预警',
+  '/dashboard': '经营看板',
   '/catalog': '档案',
   '/users': '用户管理',
 }
