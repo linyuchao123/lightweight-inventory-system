@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listProducts, listWarehouses, type Product, type Warehouse } from '../api/catalog'
 import { listLedgers, type LedgerQuery, type StockLedger } from '../api/stock'
+import { getDocument, listDocuments, type DocumentItem, type DocumentRecord } from '../api/documents'
 
 const products = ref<Product[]>([])
 const warehouses = ref<Warehouse[]>([])
@@ -60,6 +61,38 @@ async function query(): Promise<void> {
 async function reset(): Promise<void> {
   filters.value = { productId: null, warehouseId: null, changeType: '', dateRange: null, docNo: '' }
   await query()
+}
+
+// 点流水上的单号，精确查出造成这次变动的单据，完成追溯闭环
+const traceVisible = ref(false)
+const traceLoading = ref(false)
+const traceDocument = ref<DocumentRecord | null>(null)
+const traceDocNo = ref('')
+const traceMissing = ref(false)
+
+function productNameOf(productId: number): string {
+  const product = products.value.find((p) => p.id === productId)
+  return product ? `${product.code} ${product.name}` : `商品 #${productId}`
+}
+
+async function traceToDocument(docNo: string): Promise<void> {
+  traceVisible.value = true
+  traceLoading.value = true
+  traceDocument.value = null
+  traceDocNo.value = docNo
+  traceMissing.value = false
+  try {
+    const matched = await listDocuments(undefined, undefined, docNo)
+    if (matched.length === 0) {
+      traceMissing.value = true
+      return
+    }
+    traceDocument.value = await getDocument(matched[0].id)
+  } catch (error) {
+    showError(error)
+  } finally {
+    traceLoading.value = false
+  }
 }
 
 onMounted(async () => {
@@ -127,39 +160,98 @@ onMounted(async () => {
           </div>
         </template>
         <el-table v-loading="loading" :data="rows" border stripe>
-          <el-table-column label="变动时间" width="180">
-            <template #default="scope">{{ formatTime((scope.row as StockLedger).createdAt) }}</template>
+          <el-table-column label="变动时间" width="176">
+            <template #default="scope">
+              <span class="nowrap">{{ formatTime((scope.row as StockLedger).createdAt) }}</span>
+            </template>
           </el-table-column>
-          <el-table-column prop="productName" label="商品" min-width="130" />
-          <el-table-column prop="warehouseName" label="仓库" min-width="110" />
-          <el-table-column label="变动类型" width="100">
+          <el-table-column label="商品" min-width="120">
+            <template #default="scope">
+              {{ (scope.row as StockLedger).productName || `已清理 #${(scope.row as StockLedger).productId}` }}
+            </template>
+          </el-table-column>
+          <el-table-column label="仓库" min-width="104">
+            <template #default="scope">
+              {{ (scope.row as StockLedger).warehouseName || `已清理 #${(scope.row as StockLedger).warehouseId}` }}
+            </template>
+          </el-table-column>
+          <el-table-column label="变动类型" width="90">
             <template #default="scope">
               <el-tag v-if="(scope.row as StockLedger).changeType === 'IN'" type="success" effect="plain">入库</el-tag>
               <el-tag v-else type="warning" effect="plain">出库</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="变动数量" width="110" align="right">
+          <el-table-column label="变动数量" width="96" align="right">
             <template #default="scope">
               <span class="num" :class="{ out: (scope.row as StockLedger).changeType === 'OUT' }">
                 {{ (scope.row as StockLedger).changeType === 'IN' ? '+' : '−' }}{{ (scope.row as StockLedger).quantity }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="变动前余额" width="120" align="right">
+          <el-table-column label="变动前余额" width="106" align="right">
             <template #default="scope"><span class="num">{{ (scope.row as StockLedger).beforeQty }}</span></template>
           </el-table-column>
-          <el-table-column label="变动后余额" width="120" align="right">
+          <el-table-column label="变动后余额" width="106" align="right">
             <template #default="scope"><span class="num">{{ (scope.row as StockLedger).afterQty }}</span></template>
           </el-table-column>
-          <el-table-column prop="docNo" label="关联单号" width="180">
-            <template #default="scope"><span class="num">{{ (scope.row as StockLedger).docNo }}</span></template>
+          <el-table-column label="关联单号" width="172">
+            <template #default="scope">
+              <button class="doc-link num" type="button"
+                      @click="traceToDocument((scope.row as StockLedger).docNo)">
+                {{ (scope.row as StockLedger).docNo }}
+              </button>
+            </template>
           </el-table-column>
-          <el-table-column prop="approvedBy" label="审核人" width="120" />
+          <el-table-column prop="approvedBy" label="审核人" width="116" />
         </el-table>
         <p v-if="!loading && rows.length === 0" class="empty hint">
           没有符合条件的库存流水。审核一张草稿后，这里会出现对应记录。
         </p>
       </el-card>
+
+      <el-dialog v-model="traceVisible" title="关联单据" width="560px">
+        <div v-loading="traceLoading">
+          <p v-if="traceMissing && !traceLoading" class="trace-missing hint">
+            单号 <span class="num">{{ traceDocNo }}</span> 对应的单据已不存在，无法追溯。
+            这条库存流水仍保留变动前后的余额记录。
+          </p>
+          <template v-if="traceDocument">
+            <el-descriptions :column="2" border class="trace-meta">
+              <el-descriptions-item label="单号">
+                <span class="num">{{ traceDocument.docNo }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="类型">
+                {{ traceDocument.type === 'PURCHASE' ? '采购入库单' : '销售出库单' }}
+              </el-descriptions-item>
+              <el-descriptions-item label="状态">
+                {{ traceDocument.status === 'DRAFT' ? '草稿' : '已审核' }}
+              </el-descriptions-item>
+              <el-descriptions-item label="总额">
+                <span class="num">¥ {{ Number(traceDocument.totalAmount).toFixed(2) }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="创建人">{{ traceDocument.createdBy }}</el-descriptions-item>
+              <el-descriptions-item label="审核人">{{ traceDocument.approvedBy || '—' }}</el-descriptions-item>
+            </el-descriptions>
+            <h4 class="trace-subtitle">单据明细</h4>
+            <el-table :data="traceDocument.items ?? []" size="small" border>
+              <el-table-column label="商品" min-width="160">
+                <template #default="scope">{{ productNameOf((scope.row as DocumentItem).productId) }}</template>
+              </el-table-column>
+              <el-table-column prop="quantity" label="数量" width="80" align="right" />
+              <el-table-column label="单价" width="100" align="right">
+                <template #default="scope">
+                  <span class="num">{{ Number((scope.row as DocumentItem).unitPrice).toFixed(2) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="小计" width="100" align="right">
+                <template #default="scope">
+                  <span class="num">{{ Number((scope.row as DocumentItem).subtotal).toFixed(2) }}</span>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+        </div>
+      </el-dialog>
     </el-main>
   </el-container>
 </template>
@@ -177,6 +269,21 @@ onMounted(async () => {
 .filter-form { margin-bottom: -18px; }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
 .num.out { color: var(--el-color-danger); }
 .empty { margin: 16px 0 0; text-align: center; }
+
+.doc-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--brand);
+  cursor: pointer;
+  font-size: 13px;
+  border-bottom: 1px solid transparent;
+}
+.doc-link:hover { border-bottom-color: var(--brand); }
+.trace-meta { margin-bottom: 20px; }
+.trace-subtitle { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.trace-missing { margin: 0; line-height: 1.9; padding: 8px 0 4px; }
 </style>

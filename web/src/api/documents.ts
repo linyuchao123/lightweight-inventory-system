@@ -33,13 +33,15 @@ export interface DocumentRecord {
   status: 'DRAFT' | 'APPROVED'
   totalAmount: number
   createdBy: string
+  approvedBy?: string | null
   items?: DocumentItem[]
 }
 
-export function listDocuments(type?: DocumentType, status?: string): Promise<DocumentRecord[]> {
+export function listDocuments(type?: DocumentType, status?: string, docNo?: string): Promise<DocumentRecord[]> {
   const params = new URLSearchParams()
   if (type) params.set('type', type)
   if (status) params.set('status', status)
+  if (docNo) params.set('docNo', docNo)
   const query = params.toString() ? `?${params}` : ''
   return request<DocumentRecord[]>(`/api/documents${query}`)
 }

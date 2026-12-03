@@ -91,10 +91,11 @@ public class DocumentService {
         return detail(document);
     }
 
-    public List<Map<String, Object>> list(String type, String status, String username, String role) {
+    public List<Map<String, Object>> list(String type, String status, String docNo,
+                                          String username, String role) {
         String creator = "ADMIN".equals(role) ? null : username;
-        return documentMapper.findAll(blankToNull(type), blankToNull(status), creator).stream()
-                .map(this::summary).toList();
+        return documentMapper.findAll(blankToNull(type), blankToNull(status), blankToNull(docNo), creator)
+                .stream().map(this::summary).toList();
     }
 
     public Map<String, Object> detailFor(long id, String username, String role) {

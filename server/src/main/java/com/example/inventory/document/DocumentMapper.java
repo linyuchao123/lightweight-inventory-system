@@ -25,10 +25,11 @@ public interface DocumentMapper {
     @Select("<script>SELECT " + COLUMNS + " FROM doc WHERE 1 = 1 "
             + "<if test='type != null'> AND type = #{type}</if> "
             + "<if test='status != null'> AND status = #{status}</if> "
+            + "<if test='docNo != null'> AND doc_no = #{docNo}</if> "
             + "<if test='createdBy != null'> AND created_by = #{createdBy}</if> "
             + "ORDER BY id</script>")
     List<Document> findAll(@Param("type") String type, @Param("status") String status,
-                           @Param("createdBy") String createdBy);
+                           @Param("docNo") String docNo, @Param("createdBy") String createdBy);
 
     @Insert("INSERT INTO doc(doc_no, type, party_id, warehouse_id, status, total_amount, request_id, created_by) "
             + "VALUES(#{docNo}, #{type}, #{partyId}, #{warehouseId}, #{status}, "

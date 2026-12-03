@@ -58,8 +58,8 @@ public interface StockMapper {
 
     /**
      * 库存流水查询：可按单据号、商品、仓库、变动类型与自然日范围筛选。
-     * LEFT JOIN 档案取名称，保证档案被清理后历史流水仍可追溯；排序按 id 升序（最早在前），
-     * 首页与查询页各自决定展示顺序，避免改动既有调用方的语义。
+     * LEFT JOIN 档案取名称，避免档案被清理后历史流水整行消失；排序按 id 升序（最早在前），
+     * 工作台与查询页各自决定展示顺序，避免改动既有调用方的语义。
      */
     @Select("<script>SELECT l.id, l.product_id AS productId, p.name AS productName, "
             + "l.warehouse_id AS warehouseId, w.name AS warehouseName, "

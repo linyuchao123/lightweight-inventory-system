@@ -109,12 +109,15 @@ class PurchaseDraftApiTest extends ApiTestSupport {
 
     /**
      * 管理员的列表是全库数据，可能包含用户 UAT 留下的演示单据。
-     * 断言只统计本测试账号（uat6_ 前缀）创建的单据，避免依赖「库里没有别的数据」。
+     * 断言只统计本测试账号（uat6_ 前缀）创建的单据，避免依赖「库里没有别的数据」；
+     * 传入 expectedCreator 时用精确匹配，保留「操作员只看自己创建的单据」的权限检查强度。
      */
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> ownDocuments(ResponseEntity<List> response) {
+    private List<Map<String, Object>> ownDocuments(ResponseEntity<List> response, String expectedCreator) {
+        String creator = expectedCreator == null ? null : prefix() + expectedCreator;
         return ((List<Map<String, Object>>) (List<?>) response.getBody()).stream()
-                .filter(row -> String.valueOf(row.get("createdBy")).startsWith("uat6_"))
+                .filter(row -> String.valueOf(row.get("createdBy")).startsWith(prefix()))
+                .filter(row -> creator == null || creator.equals(row.get("createdBy")))
                 .toList();
     }
 
@@ -175,7 +178,7 @@ class PurchaseDraftApiTest extends ApiTestSupport {
 
         ResponseEntity<List> list = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(token, null), List.class);
-        assertThat(ownDocuments(list)).hasSize(1);
+        assertThat(ownDocuments(list, "admin")).hasSize(1);
     }
 
     @Test
@@ -230,9 +233,11 @@ class PurchaseDraftApiTest extends ApiTestSupport {
 
         ResponseEntity<List> operatorList = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(operator, null), List.class);
-        assertThat(ownDocuments(operatorList)).hasSize(1);
+        // 操作员列表里不能出现管理员创建的单据（精确创建人匹配，检验权限边界）
+        assertThat(ownDocuments(operatorList, "operator")).hasSize(1);
+        assertThat(ownDocuments(operatorList, "admin")).isEmpty();
         ResponseEntity<List> adminList = rest.exchange(url("/api/documents?type=PURCHASE"), HttpMethod.GET,
                 with(admin, null), List.class);
-        assertThat(ownDocuments(adminList)).hasSize(2);
+        assertThat(ownDocuments(adminList, null)).hasSize(2);
     }
 }

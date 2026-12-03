@@ -32,8 +32,9 @@ public class DocumentController {
     @GetMapping
     public List<Map<String, Object>> list(@RequestParam(required = false) String type,
                                            @RequestParam(required = false) String status,
+                                           @RequestParam(required = false) String docNo,
                                            HttpServletRequest request) {
-        return documentService.list(type, status, username(request), role(request));
+        return documentService.list(type, status, docNo, username(request), role(request));
     }
 
     @GetMapping("/{id}")

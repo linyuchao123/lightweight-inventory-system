@@ -76,8 +76,8 @@ class LedgerQueryApiTest extends ApiTestSupport {
         return id;
     }
 
-    /** 经 HTTP 建草稿并审核，返回单号；库存变动完全由审核产生。 */
-    private String approved(String type, long partyId, long productId, int quantity, double unitPrice) {
+    /** 经 HTTP 建草稿并审核，返回该单据的单号；库存变动完全由审核产生。 */
+    private String approvedDocNo(String type, long partyId, long productId, int quantity, double unitPrice) {
         String admin = adminToken();
         Map<String, Object> body = Map.of(
                 "type", type, "partyId", partyId, "warehouseId", warehouseOne,
@@ -94,11 +94,11 @@ class LedgerQueryApiTest extends ApiTestSupport {
     }
 
     private String stockIn(long productId, int quantity) {
-        return approved("PURCHASE", supplierId, productId, quantity, 10.00);
+        return approvedDocNo("PURCHASE", supplierId, productId, quantity, 10.00);
     }
 
     private String salesOut(long productId, int quantity) {
-        return approved("SALES", customerId, productId, quantity, 20.00);
+        return approvedDocNo("SALES", customerId, productId, quantity, 20.00);
     }
 
     private ResponseEntity<List> ledgers(String token, String query) {
@@ -170,11 +170,11 @@ class LedgerQueryApiTest extends ApiTestSupport {
 
     @Test
     void filtersByDateRangeExcludingEarlierDay() {
-        // 准备一条两天前的历史流水作为隔离 fixture；断言仍只走 HTTP API
-        jdbc.update("INSERT INTO stock_ledger(product_id, warehouse_id, change_type, quantity, "
-                        + "before_qty, after_qty, doc_no, approved_by, created_at) "
-                        + "VALUES(?, ?, 'IN', 2, 0, 2, 'UAT11-HIST', 'uat11_admin', DATE_SUB(NOW(), INTERVAL 2 DAY))",
-                productOne, warehouseOne);
+        // 两条流水都由审核真实产生；仅把其中一条的变动时间调整为两天前，
+        // 作为「历史自然日」的隔离 fixture。数据库只用于准备数据，断言全部走 HTTP API。
+        String earlierDocNo = stockIn(productOne, 2);
+        jdbc.update("UPDATE stock_ledger SET created_at = DATE_SUB(NOW(), INTERVAL 2 DAY) "
+                + "WHERE doc_no = ?", earlierDocNo);
         stockIn(productOne, 7);
         String today = LocalDate.now().toString();
 
@@ -182,7 +182,7 @@ class LedgerQueryApiTest extends ApiTestSupport {
         List<Map<String, Object>> todayOnly = rows(ledgers(adminToken(),
                 "?productId=" + productOne + "&startDate=" + today + "&endDate=" + today));
         assertThat(todayOnly).hasSize(1);
-        assertThat(todayOnly.get(0).get("docNo")).isNotEqualTo("UAT11-HIST");
+        assertThat(todayOnly.get(0).get("docNo")).isNotEqualTo(earlierDocNo);
     }
 
     @Test
@@ -193,13 +193,19 @@ class LedgerQueryApiTest extends ApiTestSupport {
         assertThat(rows).hasSize(2);
         assertThat(rows).extracting(row -> row.get("docNo")).containsExactlyInAnyOrder(po, so);
 
-        // 流水上的单号能在单据列表中查到，构成可追溯链路
-        ResponseEntity<List> documents = rest.exchange(url("/api/documents"), HttpMethod.GET,
+        // 流水上的单号能精确查到对应单据，构成可追溯链路
+        ResponseEntity<List> byPo = rest.exchange(url("/api/documents?docNo=" + po), HttpMethod.GET,
                 with(adminToken(), null), List.class);
-        assertThat(documents.getStatusCode()).isEqualTo(HttpStatus.OK);
-        List<String> docNos = rows(documents).stream()
-                .map(row -> String.valueOf(row.get("docNo"))).toList();
-        assertThat(docNos).contains(po, so);
+        assertThat(byPo.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rows(byPo)).hasSize(1);
+        assertThat(rows(byPo).get(0).get("docNo")).isEqualTo(po);
+        assertThat(rows(byPo).get(0).get("status")).isEqualTo("APPROVED");
+
+        ResponseEntity<List> bySo = rest.exchange(url("/api/documents?docNo=" + so), HttpMethod.GET,
+                with(adminToken(), null), List.class);
+        assertThat(bySo.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rows(bySo)).hasSize(1);
+        assertThat(rows(bySo).get(0).get("docNo")).isEqualTo(so);
 
         // 余额 = 流水累计
         int accumulated = rows.stream()
@@ -210,6 +216,35 @@ class LedgerQueryApiTest extends ApiTestSupport {
         ResponseEntity<List> balances = rest.exchange(url("/api/stock/balances?productId=" + productOne),
                 HttpMethod.GET, with(adminToken(), null), List.class);
         assertThat(((Number) rows(balances).get(0).get("quantity")).intValue()).isEqualTo(accumulated);
+    }
+
+    @Test
+    void repeatedApprovalAndFailedApprovalAddNoExtraLedger() {
+        // 重复审核：一张草稿只生效一次
+        Map<String, Object> body = Map.of(
+                "type", "PURCHASE", "partyId", supplierId, "warehouseId", warehouseOne,
+                "items", List.of(Map.of("productId", productOne, "quantity", 5, "unitPrice", 10.00)));
+        String admin = adminToken();
+        ResponseEntity<Map> created = rest.exchange(url("/api/documents"), HttpMethod.POST,
+                with(admin, body), Map.class);
+        long id = ((Number) created.getBody().get("id")).longValue();
+        String approvePath = url("/api/documents/" + id + "/approve");
+        assertThat(rest.exchange(approvePath, HttpMethod.POST, with(admin, Map.of()), Map.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rest.exchange(approvePath, HttpMethod.POST, with(admin, Map.of()), Map.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // 库存不足的销售单审核失败，整体回滚，不留下流水
+        Map<String, Object> oversell = Map.of(
+                "type", "SALES", "partyId", customerId, "warehouseId", warehouseOne,
+                "items", List.of(Map.of("productId", productOne, "quantity", 999, "unitPrice", 20.00)));
+        ResponseEntity<Map> draft = rest.exchange(url("/api/documents"), HttpMethod.POST,
+                with(admin, oversell), Map.class);
+        long oversellId = ((Number) draft.getBody().get("id")).longValue();
+        assertThat(rest.exchange(url("/api/documents/" + oversellId + "/approve"), HttpMethod.POST,
+                with(admin, Map.of()), Map.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(rows(ledgers(admin, "?productId=" + productOne))).hasSize(1);
     }
 
     @Test
