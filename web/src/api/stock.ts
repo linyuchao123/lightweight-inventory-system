@@ -23,6 +23,18 @@ export interface StockLedger {
   createdAt: string | number | number[]
 }
 
+export interface StockAlert {
+  productId: number
+  productCode: string
+  productName: string
+  safetyStock: number
+  quantity: number
+}
+
+export function listAlerts(): Promise<StockAlert[]> {
+  return request<StockAlert[]>('/api/stock/alerts')
+}
+
 export interface LedgerQuery {
   docNo?: string
   productId?: number

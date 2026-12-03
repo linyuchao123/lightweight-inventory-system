@@ -8,6 +8,7 @@ import OrdersView from '../views/OrdersView.vue'
 import ApprovalView from '../views/ApprovalView.vue'
 import StockView from '../views/StockView.vue'
 import LedgerView from '../views/LedgerView.vue'
+import AlertsView from '../views/AlertsView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -20,6 +21,7 @@ const router = createRouter({
     { path: '/approval', component: ApprovalView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/stock', component: StockView, meta: { requiresAuth: true } },
     { path: '/ledger', component: LedgerView, meta: { requiresAuth: true } },
+    { path: '/alerts', component: AlertsView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

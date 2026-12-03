@@ -57,6 +57,19 @@ public interface StockMapper {
                                        @Param("warehouseId") Long warehouseId);
 
     /**
+     * 库存预警：按商品跨全部仓库汇总当前库存余额，低于该商品安全库存的才进入列表。
+     * 无余额行的商品按 0 计；严格小于，恰好等于安全库存不预警。
+     * 经营看板的「预警商品数量」直接复用本查询结果，保证两处口径一致。
+     */
+    @Select("SELECT p.id AS productId, p.code AS productCode, p.name AS productName, "
+            + "p.safety_stock AS safetyStock, COALESCE(SUM(b.quantity), 0) AS quantity "
+            + "FROM product p LEFT JOIN stock_balance b ON b.product_id = p.id "
+            + "GROUP BY p.id, p.code, p.name, p.safety_stock "
+            + "HAVING COALESCE(SUM(b.quantity), 0) < p.safety_stock "
+            + "ORDER BY p.id")
+    List<Map<String, Object>> alerts();
+
+    /**
      * 库存流水查询：可按单据号、商品、仓库、变动类型与自然日范围筛选。
      * LEFT JOIN 档案取名称，避免档案被清理后历史流水整行消失；排序按 id 升序（最早在前），
      * 工作台与查询页各自决定展示顺序，避免改动既有调用方的语义。
