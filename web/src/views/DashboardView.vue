@@ -34,7 +34,7 @@ onMounted(load)
       <section class="intro enter">
         <h2 class="intro-title">今天的进、出、存，一眼看完。</h2>
         <p class="intro-desc hint">
-          经营看板按审核时间统计当日已生效的业务，草稿不计入。库存总金额是实时值，
+          经营看板按审核时间统计当日已审核的业务，草稿不计入。库存总金额是实时值，
           预警商品数量与库存预警列表共用同一口径。
         </p>
       </section>

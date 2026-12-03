@@ -82,45 +82,51 @@ onMounted(async () => {
     </section>
 
     <section v-loading="loading" class="metrics">
-      <template v-if="me?.role === 'ADMIN'">
-        <div class="metric">
-          <span class="metric-label">今日入库金额</span>
-          <strong class="metric-value num">{{ money(dashboard?.todayInboundAmount) }}</strong>
-          <span class="metric-note">按审核时间，已审核采购入库单</span>
+      <div class="metric">
+        <span class="metric-label">草稿</span>
+        <strong class="metric-value num">{{ format(drafts) }}</strong>
+        <span class="metric-note">草稿不改库存余额，需审核</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">库存余额记录</span>
+        <strong class="metric-value num">{{ format(balanceRows) }}</strong>
+        <span class="metric-note">按商品与仓库维度</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">库存流水</span>
+        <strong class="metric-value num">{{ format(ledgerCount) }}</strong>
+        <span class="metric-note">每次审核产生一条</span>
+      </div>
+    </section>
+
+    <section v-if="me?.role === 'ADMIN'" class="board">
+      <div class="board-head">
+        <h3>经营看板</h3>
+        <button class="board-link" type="button" @click="router.push('/dashboard')">
+          查看完整看板 →
+        </button>
+      </div>
+      <div class="board-metrics">
+        <div class="board-metric">
+          <span class="board-label">今日入库金额</span>
+          <strong class="board-value num">{{ money(dashboard?.todayInboundAmount) }}</strong>
         </div>
-        <div class="metric">
-          <span class="metric-label">今日出库金额</span>
-          <strong class="metric-value num">{{ money(dashboard?.todayOutboundAmount) }}</strong>
-          <span class="metric-note">按审核时间，已审核销售出库单</span>
+        <div class="board-metric">
+          <span class="board-label">今日出库金额</span>
+          <strong class="board-value num">{{ money(dashboard?.todayOutboundAmount) }}</strong>
         </div>
-        <div class="metric">
-          <span class="metric-label">库存总金额</span>
-          <strong class="metric-value num">{{ money(dashboard?.stockTotalAmount) }}</strong>
-          <span class="metric-note">库存余额 × 参考单价，实时值</span>
+        <div class="board-metric">
+          <span class="board-label">库存总金额</span>
+          <strong class="board-value num">{{ money(dashboard?.stockTotalAmount) }}</strong>
         </div>
-        <div class="metric">
-          <span class="metric-label">预警商品数量</span>
-          <strong class="metric-value num">{{ format(dashboard?.alertProductCount) }}</strong>
-          <span class="metric-note">与库存预警列表一致</span>
+        <div class="board-metric">
+          <span class="board-label">预警商品数量</span>
+          <strong class="board-value num">{{ format(dashboard?.alertProductCount) }}</strong>
         </div>
-      </template>
-      <template v-else>
-        <div class="metric">
-          <span class="metric-label">待审核草稿</span>
-          <strong class="metric-value num">{{ format(drafts) }}</strong>
-          <span class="metric-note">草稿不改库存，需审核生效</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">库存余额记录</span>
-          <strong class="metric-value num">{{ format(balanceRows) }}</strong>
-          <span class="metric-note">按商品与仓库维度</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">库存流水</span>
-          <strong class="metric-value num">{{ format(ledgerCount) }}</strong>
-          <span class="metric-note">每次审核产生一条</span>
-        </div>
-      </template>
+      </div>
+      <p class="board-note hint">
+        按审核时间统计当日已审核单据，草稿不计入；库存总金额为实时值。
+      </p>
     </section>
 
     <section class="section">
@@ -184,7 +190,6 @@ onMounted(async () => {
 
 .metric {
   flex: 1;
-  min-width: 0;
   padding: 22px 24px;
   border-right: 1px solid var(--line);
   display: flex;
@@ -194,9 +199,47 @@ onMounted(async () => {
 
 .metric:last-child { border-right: none; }
 .metric-label { font-size: 13px; color: var(--muted); }
-.metric-value { font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
-.metric-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.metric-value { font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
+.metric-note { font-size: 12px; color: var(--muted); }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+.board {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  padding: 20px 24px 22px;
+  margin-bottom: 40px;
+}
+.board-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+.board-head h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.board-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--brand);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.board-link:hover { text-decoration: underline; }
+.board-metrics {
+  display: flex;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.board-metric {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 18px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.board-metric:last-child { border-right: none; }
+.board-label { font-size: 12px; color: var(--muted); }
+.board-value { font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
+.board-note { margin: 14px 0 0; font-size: 12px; }
 
 .section { margin-bottom: 40px; }
 .section-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; }
@@ -273,13 +316,15 @@ onMounted(async () => {
 .empty { padding: 24px; margin: 0; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 900px) {
-  .metrics { flex-wrap: wrap; }
-  .metric { flex: 0 0 50%; border-bottom: 1px solid var(--line); }
+  .board-metrics { flex-wrap: wrap; }
+  .board-metric { flex: 0 0 50%; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 720px) {
   .metrics { flex-direction: column; }
   .metric { border-right: none; border-bottom: 1px solid var(--line); }
   .metric:last-child { border-bottom: none; }
+  .board-metric { flex: 0 0 100%; border-right: none; border-bottom: 1px solid var(--line); }
+  .board-metric:last-child { border-bottom: none; }
   .hero-title { font-size: 26px; }
   .section-head { flex-direction: column; gap: 4px; }
   .ledger-after, .ledger-by { display: none; }

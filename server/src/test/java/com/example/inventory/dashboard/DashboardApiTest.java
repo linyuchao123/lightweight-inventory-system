@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * F11 验收：经营看板。唯一测试接缝为后端 HTTP API 黑盒；数据库只用于准备 / 清理
- * 本测试前缀的隔离 fixture，以及把审核时间调整到历史自然日。
+ * 本测试前缀的隔离 fixture，以及把审核时间调整到历史自然日，不作为业务断言依据。
  * 看板是全库汇总视图，因此一律用「动作前后差值」断言，避免依赖库里没有其他数据。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -132,6 +132,7 @@ class DashboardApiTest extends ApiTestSupport {
     private int alertCount(Map<String, Object> body) {
         Object value = body.get("alertProductCount");
         assertThat(value).as("alertProductCount").isInstanceOf(Number.class);
+        assertThat(((Number) value).intValue()).as("alertProductCount").isGreaterThanOrEqualTo(0);
         return ((Number) value).intValue();
     }
 
@@ -146,6 +147,18 @@ class DashboardApiTest extends ApiTestSupport {
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> rows(ResponseEntity<List> response) {
         return (List<Map<String, Object>>) (List<?>) response.getBody();
+    }
+
+    /** 经单据接口取那张已审核单据的总额，用于核对「看板数字与单据数据一致」。 */
+    private BigDecimal approvedTotalOf(long docId) {
+        ResponseEntity<List> response = rest.exchange(url("/api/documents?status=APPROVED"),
+                HttpMethod.GET, with(adminToken(), null), List.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return rows(response).stream()
+                .filter(row -> ((Number) row.get("id")).longValue() == docId)
+                .map(row -> BigDecimal.valueOf(((Number) row.get("totalAmount")).doubleValue())
+                        .setScale(2, RoundingMode.HALF_UP))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @Test
@@ -163,21 +176,24 @@ class DashboardApiTest extends ApiTestSupport {
     void todayInboundAmountSumsApprovedPurchaseLineAmounts() {
         BigDecimal before = amount(summary(adminToken()), "todayInboundAmount");
         // 两条明细，单价刻意不同于参考单价：统计的是单据明细金额，不是档案价格
-        approve(createDraft("PURCHASE", supplierId, List.of(
+        long docId = approve(createDraft("PURCHASE", supplierId, List.of(
                 line(productOne, 3, 7.25),     // 21.75
                 line(productTwo, 2, 10.10)))); // 20.20 → 合计 41.95
         BigDecimal after = amount(summary(adminToken()), "todayInboundAmount");
         assertThat(delta(before, after)).isEqualByComparingTo("41.95");
+        // 与单据接口核对：看板增量应等于这张已审核采购入库单的总额
+        assertThat(delta(before, after)).isEqualByComparingTo(approvedTotalOf(docId));
     }
 
     @Test
     void todayOutboundAmountSumsApprovedSalesLineAmounts() {
         stockIn(productOne, 20, 99.00);
         BigDecimal before = amount(summary(adminToken()), "todayOutboundAmount");
-        approve(createDraft("SALES", customerId, List.of(
+        long docId = approve(createDraft("SALES", customerId, List.of(
                 line(productOne, 2, 13.30)))); // 26.60
         BigDecimal after = amount(summary(adminToken()), "todayOutboundAmount");
         assertThat(delta(before, after)).isEqualByComparingTo("26.60");
+        assertThat(delta(before, after)).isEqualByComparingTo(approvedTotalOf(docId));
     }
 
     @Test
@@ -201,7 +217,8 @@ class DashboardApiTest extends ApiTestSupport {
                 List.of(line(productOne, 4, 5.00)))); // 20.00
         assertThat(delta(before, amount(summary(adminToken()), "todayInboundAmount")))
                 .isEqualByComparingTo("20.00");
-        // 把这张已审核单据的审核时间移到昨天；数据库仅用于准备历史自然日 fixture
+        // 把这张已审核单据的审核时间移到昨天。数据库在这里只用于准备「历史自然日」的
+        // 隔离 fixture（与 11 的流水日期范围测试一致），所有断言仍走 HTTP API。
         jdbc.update("UPDATE doc SET approved_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = ?", docId);
         assertThat(amount(summary(adminToken()), "todayInboundAmount")).isEqualByComparingTo(before);
     }
@@ -238,6 +255,7 @@ class DashboardApiTest extends ApiTestSupport {
     @Test
     void alertProductCountMatchesAlertsListAndFollowsBalance() {
         Map<String, Object> initial = summary(adminToken());
+        // 看板与库存预警列表共用同一查询，数量必须始终一致；刻意避免两处口径漂移。
         assertThat(alertCount(initial)).isEqualTo(alertsListSize());
         int baseline = alertCount(initial);
 
