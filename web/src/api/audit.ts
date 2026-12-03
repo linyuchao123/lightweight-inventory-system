@@ -25,6 +25,8 @@ export const AUDIT_TYPES: { value: string; label: string }[] = [
   { value: 'PARTY_UPDATE', label: '修改档案' },
   { value: 'PARTY_DELETE', label: '删除档案' },
   { value: 'WAREHOUSE_CREATE', label: '新增仓库' },
+  { value: 'USER_CREATE', label: '新增账号' },
+  { value: 'USER_DISABLE', label: '停用账号' },
 ]
 
 export function listAudits(query: AuditQuery = {}): Promise<AuditRecord[]> {

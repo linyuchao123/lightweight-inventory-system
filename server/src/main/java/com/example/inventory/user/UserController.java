@@ -1,9 +1,11 @@
 package com.example.inventory.user;
 
+import com.example.inventory.audit.AuditService;
 import com.example.inventory.auth.AdminOnly;
 import com.example.inventory.common.BusinessException;
 import com.example.inventory.user.dto.CreateUserRequest;
 import com.example.inventory.user.dto.UpdateEnabledRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -26,10 +28,12 @@ public class UserController {
     private static final List<String> ROLES = List.of("ADMIN", "OPERATOR");
 
     private final UserMapper userMapper;
+    private final AuditService auditService;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public UserController(UserMapper userMapper) {
+    public UserController(UserMapper userMapper, AuditService auditService) {
         this.userMapper = userMapper;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -44,7 +48,8 @@ public class UserController {
     }
 
     @PostMapping
-    public Map<String, Object> create(@Valid @RequestBody CreateUserRequest request) {
+    public Map<String, Object> create(@Valid @RequestBody CreateUserRequest request,
+                                      HttpServletRequest httpRequest) {
         if (userMapper.findByUsername(request.getUsername()) != null) {
             throw new BusinessException(HttpStatus.CONFLICT, "用户名已存在");
         }
@@ -57,13 +62,16 @@ public class UserController {
         user.setRole(request.getRole());
         user.setEnabled(1);
         userMapper.insert(user);
+        auditService.record(AuditService.USER_CREATE, username(httpRequest),
+                "新增账号 " + request.getUsername());
         return Map.of("id", user.getId(), "username", user.getUsername(),
                 "role", user.getRole(), "enabled", 1);
     }
 
     @PatchMapping("/{id}/enabled")
     public Map<String, Object> disable(@PathVariable long id,
-                                       @Valid @RequestBody UpdateEnabledRequest request) {
+                                       @Valid @RequestBody UpdateEnabledRequest request,
+                                       HttpServletRequest httpRequest) {
         if (userMapper.countById(id) == 0) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "账号不存在");
         }
@@ -71,6 +79,12 @@ public class UserController {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "本系统仅支持停用账号，不提供重新启用");
         }
         userMapper.disable(id);
+        auditService.record(AuditService.USER_DISABLE, username(httpRequest),
+                "停用账号 #" + id);
         return Map.of("id", id, "enabled", 0);
+    }
+
+    private String username(HttpServletRequest request) {
+        return String.valueOf(request.getAttribute("username"));
     }
 }

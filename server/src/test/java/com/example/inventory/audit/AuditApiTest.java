@@ -36,6 +36,7 @@ class AuditApiTest extends ApiTestSupport {
 
     private void cleanIsolatedData() {
         jdbc.update("DELETE FROM audit_log WHERE operator LIKE 'uat14\\_%'");
+        jdbc.update("DELETE FROM sys_user WHERE username = ?", prefix() + "newuser");
         jdbc.update("DELETE FROM stock_ledger WHERE product_id IN "
                 + "(SELECT id FROM product WHERE code LIKE 'UAT14%')");
         jdbc.update("DELETE FROM stock_balance WHERE product_id IN "
@@ -134,6 +135,19 @@ class AuditApiTest extends ApiTestSupport {
     }
 
     @Test
+    void overlongUsernameFailedLoginIsStillUnauthorizedAndRecorded() {
+        // 登录失败的用户名来自未认证输入、长度不受控；留痕按列宽截断，不能因此变成 500。
+        String overlong = prefix() + "u".repeat(120);
+        ResponseEntity<Map> response = rest.postForEntity(url("/api/auth/login"),
+                Map.of("username", overlong, "password", "wrong-password"), Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        List<Map<String, Object>> records = ownAudits(audits(adminToken(), "?actionType=LOGIN_FAILED"));
+        assertThat(records).anySatisfy(record ->
+                assertThat(String.valueOf(record.get("operator"))).startsWith(prefix()));
+    }
+
+    @Test
     void purchaseAndSalesApprovalsAreRecorded() {
         approve(createDraft("PURCHASE", supplierId, 20));
         approve(createDraft("SALES", customerId, 5));
@@ -184,6 +198,23 @@ class AuditApiTest extends ApiTestSupport {
         assertThat(ownTypes(audits(admin, ""))).contains(
                 "PRODUCT_CREATE", "PRODUCT_UPDATE", "PRODUCT_DELETE",
                 "PARTY_CREATE", "PARTY_UPDATE", "PARTY_DELETE", "WAREHOUSE_CREATE");
+    }
+
+    @Test
+    void userAccountChangesAreRecorded() {
+        // spec 95「登录、审核、档案变更等关键操作」的「等」涵盖账号新增与停用。
+        String admin = adminToken();
+        Map<String, Object> body = Map.of(
+                "username", prefix() + "newuser", "password", "pass123", "role", "OPERATOR");
+        ResponseEntity<Map> created = rest.exchange(url("/api/users"), HttpMethod.POST,
+                with(admin, body), Map.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
+        long newId = ((Number) created.getBody().get("id")).longValue();
+        ResponseEntity<Map> disabled = rest.exchange(url("/api/users/" + newId + "/enabled"),
+                HttpMethod.PATCH, with(admin, Map.of("enabled", false)), Map.class);
+        assertThat(disabled.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(ownTypes(audits(admin, ""))).contains("USER_CREATE", "USER_DISABLE");
     }
 
     @Test
