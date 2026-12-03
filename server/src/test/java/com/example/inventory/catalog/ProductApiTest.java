@@ -48,8 +48,16 @@ class ProductApiTest extends ApiTestSupport {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> firstRow(ResponseEntity<List> response) {
-        return (Map<String, Object>) response.getBody().get(0);
+    private List<Map<String, Object>> rows(ResponseEntity<List> response) {
+        return (List<Map<String, Object>>) (List<?>) response.getBody();
+    }
+
+    /** 搜索是全库视图，只断言本测试编码前缀的商品，避免依赖「库里没有别的数据」。 */
+    private List<Map<String, Object>> ownRows(ResponseEntity<List> response) {
+        assertThat(response.getBody()).isNotNull();
+        return rows(response).stream()
+                .filter(row -> String.valueOf(row.get("code")).startsWith("UAT03"))
+                .toList();
     }
 
     @Test
@@ -61,8 +69,8 @@ class ProductApiTest extends ApiTestSupport {
 
         ResponseEntity<List> found = search(adminToken(), "矿泉水");
         assertThat(found.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(found.getBody()).hasSize(1);
-        Map<String, Object> row = firstRow(found);
+        assertThat(ownRows(found)).hasSize(1);
+        Map<String, Object> row = ownRows(found).get(0);
         assertThat(row.get("code")).isEqualTo("UAT03-A");
         assertThat(row.get("name")).isEqualTo("昆仑山矿泉水");
         assertThat(row.get("spec")).isEqualTo("500ml/箱");
@@ -83,10 +91,11 @@ class ProductApiTest extends ApiTestSupport {
         assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         ResponseEntity<List> found = search(adminToken(), "新名称");
-        assertThat(found.getBody()).hasSize(1);
-        assertThat(firstRow(found).get("safetyStock")).isEqualTo(30);
-        assertThat(String.valueOf(firstRow(found).get("referencePrice"))).contains("18");
-        assertThat(search(adminToken(), "旧名称").getBody()).isEmpty();
+        assertThat(ownRows(found)).hasSize(1);
+        Map<String, Object> row = ownRows(found).get(0);
+        assertThat(row.get("safetyStock")).isEqualTo(30);
+        assertThat(String.valueOf(row.get("referencePrice"))).contains("18");
+        assertThat(ownRows(search(adminToken(), "旧名称"))).isEmpty();
     }
 
     @Test
@@ -108,7 +117,7 @@ class ProductApiTest extends ApiTestSupport {
         ResponseEntity<Map> deleted = rest.exchange(url("/api/products/" + id), HttpMethod.DELETE,
                 with(token, null), Map.class);
         assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(search(token, "待删除").getBody()).isEmpty();
+        assertThat(ownRows(search(token, "待删除"))).isEmpty();
     }
 
     @Test
