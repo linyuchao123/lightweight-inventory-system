@@ -25,7 +25,7 @@ public class StockController {
         return stockMapper.balances(productId, warehouseId);
     }
 
-    /** 库存预警：管理员与操作员均可查看，依据当前已生效库存余额，草稿不参与。 */
+    /** 库存预警：管理员与操作员均可查看，依据审核后的库存余额，草稿不参与。 */
     @GetMapping("/alerts")
     public List<Map<String, Object>> alerts() {
         return stockMapper.alerts();

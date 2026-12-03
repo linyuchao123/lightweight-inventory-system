@@ -1,15 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listAlerts, type StockAlert } from '../api/stock'
 
 const rows = ref<StockAlert[]>([])
 const loading = ref(false)
-
-const largestGap = computed(() => rows.value.reduce((max, row) => {
-  const gap = row.safetyStock - row.quantity
-  return Math.max(max, gap)
-}, 0))
 
 async function load(): Promise<void> {
   loading.value = true
@@ -29,10 +24,10 @@ onMounted(load)
   <el-container class="page">
     <el-main>
       <section class="intro enter">
-        <h2 class="intro-title">该补货了。</h2>
+        <h2 class="intro-title">低于安全库存的商品。</h2>
         <p class="intro-desc hint">
-          库存余额低于安全库存的商品会出现在这里。草稿不改库存，只有审核生效后
-          余额回升到安全库存及以上，商品才自动移出。
+          库存余额低于安全库存的商品会出现在这里。草稿不改库存余额，只有审核后
+          库存余额回升到安全库存及以上，商品才自动移出。
         </p>
       </section>
 
@@ -41,18 +36,13 @@ onMounted(load)
           <span class="summary-label">预警商品</span>
           <strong class="summary-value num">{{ rows.length }}</strong>
         </div>
-        <div class="summary-item">
-          <span class="summary-label">最大缺口</span>
-          <strong class="summary-value num">{{ largestGap }}</strong>
-          <span class="summary-note">安全库存与当前余额之差</span>
-        </div>
       </section>
 
       <el-card shadow="never" class="block">
         <template #header>
           <div class="card-header">
             <span>库存预警</span>
-            <span class="hint">按全部仓库汇总当前余额</span>
+            <span class="hint">按全部仓库汇总库存余额</span>
           </div>
         </template>
         <el-table :data="rows" border stripe>
@@ -60,7 +50,7 @@ onMounted(load)
             <template #default="scope"><span class="num">{{ (scope.row as StockAlert).productCode }}</span></template>
           </el-table-column>
           <el-table-column prop="productName" label="商品" min-width="160" />
-          <el-table-column label="当前数量" width="130" align="right">
+          <el-table-column label="库存余额" width="130" align="right">
             <template #default="scope">
               <span class="num low">{{ (scope.row as StockAlert).quantity }}</span>
             </template>
@@ -68,13 +58,6 @@ onMounted(load)
           <el-table-column label="安全库存" width="130" align="right">
             <template #default="scope">
               <span class="num">{{ (scope.row as StockAlert).safetyStock }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="缺口" width="120" align="right">
-            <template #default="scope">
-              <span class="num">
-                {{ (scope.row as StockAlert).safetyStock - (scope.row as StockAlert).quantity }}
-              </span>
             </template>
           </el-table-column>
         </el-table>

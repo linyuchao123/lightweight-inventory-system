@@ -137,6 +137,21 @@ class StockAlertApiTest extends ApiTestSupport {
     }
 
     @Test
+    void productWithoutAnyBalanceRowAlertsWhenSafetyStockIsPositive() {
+        // 从未入库的商品没有 stock_balance 行，余额按 0 计，0 < 15 应预警
+        Map<String, Object> alert = alertOf(alerts(adminToken()), productOne);
+        assertThat(alert).isNotNull();
+        assertThat(((Number) alert.get("quantity")).intValue()).isZero();
+        assertThat(((Number) alert.get("safetyStock")).intValue()).isEqualTo(15);
+    }
+
+    @Test
+    void balanceAboveSafetyStockDoesNotAlert() {
+        stockIn(productOne, warehouseOne, 20); // 20 > 15
+        assertThat(alertOf(alerts(adminToken()), productOne)).isNull();
+    }
+
+    @Test
     void exactlyAtSafetyStockDoesNotAlertButOneBelowDoes() {
         stockIn(productOne, warehouseOne, 15); // 恰好等于：不预警
         assertThat(alertOf(alerts(adminToken()), productOne)).isNull();
@@ -156,8 +171,12 @@ class StockAlertApiTest extends ApiTestSupport {
     void draftDoesNotAffectAlerts() {
         stockIn(productOne, warehouseOne, 10); // 10 < 15，预警
         assertThat(alertOf(alerts(adminToken()), productOne)).isNotNull();
-        // 只建草稿不审核：不改余额，预警数量仍为 10
+        // 采购草稿不审核：不虚增余额，预警数量仍为 10
         createDraft("PURCHASE", supplierId, productOne, warehouseOne, 999);
+        assertThat(((Number) alertOf(alerts(adminToken()), productOne).get("quantity")).intValue())
+                .isEqualTo(10);
+        // 销售草稿不审核：不误扣余额，预警数量仍为 10
+        createDraft("SALES", customerId, productOne, warehouseOne, 8);
         Map<String, Object> alert = alertOf(alerts(adminToken()), productOne);
         assertThat(alert).isNotNull();
         assertThat(((Number) alert.get("quantity")).intValue()).isEqualTo(10);

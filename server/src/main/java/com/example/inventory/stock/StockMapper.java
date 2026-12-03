@@ -59,7 +59,7 @@ public interface StockMapper {
     /**
      * 库存预警：按商品跨全部仓库汇总当前库存余额，低于该商品安全库存的才进入列表。
      * 无余额行的商品按 0 计；严格小于，恰好等于安全库存不预警。
-     * 经营看板的「预警商品数量」直接复用本查询结果，保证两处口径一致。
+     * 这是唯一的预警口径，经营看板的「预警商品数量」应复用本查询。
      */
     @Select("SELECT p.id AS productId, p.code AS productCode, p.name AS productName, "
             + "p.safety_stock AS safetyStock, COALESCE(SUM(b.quantity), 0) AS quantity "
