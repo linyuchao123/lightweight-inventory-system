@@ -24,6 +24,7 @@ public class AuditService {
     public static final String WAREHOUSE_CREATE = "WAREHOUSE_CREATE";
     public static final String USER_CREATE = "USER_CREATE";
     public static final String USER_DISABLE = "USER_DISABLE";
+    public static final String PROFILE_UPDATE = "PROFILE_UPDATE";
 
     private static final int OPERATOR_MAX = 64;
     private static final int DETAIL_MAX = 255;

@@ -172,37 +172,40 @@ async function remove(row: DocumentRecord): Promise<void> {
         </template>
 
         <el-form label-width="90px" class="head-form">
-          <el-form-item :label="partyLabel">
-            <el-select v-model="partyId" :placeholder="`选择${partyLabel}`" style="width: 260px">
-              <el-option v-for="p in parties" :key="p.id" :label="p.name" :value="p.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="仓库">
-            <el-select v-model="warehouseId" placeholder="选择仓库" style="width: 260px">
-              <el-option v-for="w in warehouses" :key="w.id" :label="w.name" :value="w.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="幂等键">
-            <el-input v-model="requestId" placeholder="可选，重复提交同一键不会生成两张单" style="width: 260px" />
-          </el-form-item>
+          <div class="head-grid">
+            <el-form-item :label="partyLabel">
+              <el-select v-model="partyId" :placeholder="`选择${partyLabel}`" class="control">
+                <el-option v-for="p in parties" :key="p.id" :label="p.name" :value="p.id" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="仓库">
+              <el-select v-model="warehouseId" placeholder="选择仓库" class="control">
+                <el-option v-for="w in warehouses" :key="w.id" :label="w.name" :value="w.id" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="幂等键">
+              <el-input v-model="requestId" placeholder="可选，重复提交同一键不会生成两张单" class="control" />
+            </el-form-item>
+          </div>
+          <p class="form-note">草稿只记录内容，不影响库存余额；审核通过后才产生库存流水。</p>
         </el-form>
 
         <el-table :data="lines" border>
-          <el-table-column label="商品" min-width="200">
+          <el-table-column label="商品" min-width="240">
             <template #default="scope">
-              <el-select v-model="(scope.row as DocumentLine).productId" placeholder="选择商品" style="width: 100%">
+              <el-select v-model="(scope.row as DocumentLine).productId" placeholder="选择商品" class="line-control">
                 <el-option v-for="p in products" :key="p.id" :label="`${p.code} ${p.name}`" :value="p.id" />
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="数量" width="150">
+          <el-table-column label="数量" width="180">
             <template #default="scope">
-              <el-input-number v-model="(scope.row as DocumentLine).quantity" :min="1" :step="1" />
+              <el-input-number v-model="(scope.row as DocumentLine).quantity" :min="1" :step="1" class="line-number" />
             </template>
           </el-table-column>
-          <el-table-column :label="type === 'PURCHASE' ? '采购单价' : '销售单价'" width="150">
+          <el-table-column :label="type === 'PURCHASE' ? '采购单价' : '销售单价'" width="180">
             <template #default="scope">
-              <el-input-number v-model="(scope.row as DocumentLine).unitPrice" :min="0" :precision="2" />
+              <el-input-number v-model="(scope.row as DocumentLine).unitPrice" :min="0" :precision="2" class="line-number" />
             </template>
           </el-table-column>
           <el-table-column label="小计" width="120">
@@ -257,8 +260,37 @@ async function remove(row: DocumentRecord): Promise<void> {
 .title { font-size: 18px; font-weight: 600; }
 .block { margin-bottom: 16px; }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
-.head-form { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.footer-bar { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.head-form { padding: 4px 0 2px; }
+.head-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  column-gap: 28px;
+  row-gap: 4px;
+}
+.head-grid :deep(.el-form-item) { margin-bottom: 18px; }
+.control { width: 100%; }
+.form-note {
+  margin: 0 0 4px 90px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.line-control { width: 100%; }
+.line-number { width: 100%; max-width: 150px; }
+:deep(.el-table .el-table__cell) { padding: 12px 0; }
+.footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
 .total { margin-left: auto; font-size: 15px; }
-.muted { color: #909399; }
+.muted { color: var(--muted); }
+
+@media (max-width: 720px) {
+  .form-note { margin-left: 0; }
+  .total { margin-left: 0; width: 100%; }
+}
 </style>

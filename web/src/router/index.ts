@@ -11,6 +11,7 @@ import LedgerView from '../views/LedgerView.vue'
 import AlertsView from '../views/AlertsView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import AuditView from '../views/AuditView.vue'
+import ProfileView from '../views/ProfileView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -26,6 +27,7 @@ const router = createRouter({
     { path: '/alerts', component: AlertsView, meta: { requiresAuth: true } },
     { path: '/dashboard', component: DashboardView, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/audit', component: AuditView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/profile', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

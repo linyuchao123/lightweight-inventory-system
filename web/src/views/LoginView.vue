@@ -31,8 +31,11 @@ async function submit(): Promise<void> {
   <div class="login">
     <section class="brand-panel">
       <div class="brand-top">
-        <span class="mark">存</span>
-        <span class="wordmark">轻量进销存系统</span>
+        <span class="mark"><span class="mark-glyph">存</span><span class="mark-dot" aria-hidden="true"></span></span>
+        <span class="brand-words">
+          <strong class="wordmark">轻量进销存</strong>
+          <small class="wordmark-sub">STOCK LEDGER · 台账</small>
+        </span>
       </div>
 
       <div class="brand-copy enter">
@@ -96,18 +99,48 @@ async function submit(): Promise<void> {
 .brand-top { display: flex; align-items: center; gap: 12px; }
 
 .mark {
-  width: 34px;
-  height: 34px;
-  border: 1px solid rgba(255, 255, 255, .55);
-  border-radius: 6px;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 10px 4px 10px 4px;
+  background: rgba(255, 255, 255, .06);
   display: grid;
   place-items: center;
-  font-family: var(--font-serif);
-  font-size: 19px;
-  color: #fff;
 }
-
-.wordmark { font-family: var(--font-serif); font-size: 18px; letter-spacing: .05em; color: #fff; }
+.mark-glyph {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1;
+}
+.mark-dot {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9a441;
+  border: 1px solid var(--brand-deep);
+}
+.brand-words { display: flex; flex-direction: column; gap: 1px; }
+.wordmark {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: #fff;
+  line-height: 1.3;
+}
+.wordmark-sub {
+  font-family: var(--font-num);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: rgba(232, 240, 235, .55);
+}
 
 .brand-copy { margin-top: auto; }
 

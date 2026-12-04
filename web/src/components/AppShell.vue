@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { clearToken, fetchMe, logout, type CurrentUser } from '../api/http'
+import { getProfile } from '../api/profile'
 
 const route = useRoute()
 const router = useRouter()
 const me = ref<CurrentUser | null>(null)
 const leaving = ref(false)
+const avatarPath = ref('')
 
 const LABELS: Record<string, string> = {
   orders: '单据录入',
@@ -52,6 +54,7 @@ const TITLES: Record<string, string> = {
   '/audit': '操作留痕',
   '/catalog': '档案',
   '/users': '用户管理',
+  '/profile': '个人中心',
 }
 
 const pageTitle = computed(() => TITLES[route.path] ?? '轻量进销存系统')
@@ -72,6 +75,11 @@ const today = new Intl.DateTimeFormat('zh-CN', {
 onMounted(async () => {
   try {
     me.value = await fetchMe()
+    try {
+      avatarPath.value = (await getProfile()).avatarPath
+    } catch {
+      // 头像读取失败不影响主导航
+    }
   } catch {
     clearToken()
     await router.push('/login')
@@ -100,8 +108,14 @@ async function signOut(): Promise<void> {
   <div class="shell">
     <aside class="sidebar">
       <div class="brand" @click="go('/')">
-        <span class="brand-mark">存</span>
-        <span class="brand-name">轻量进销存</span>
+        <span class="brand-seal">
+          <span class="seal-glyph">存</span>
+          <span class="seal-dot" aria-hidden="true"></span>
+        </span>
+        <span class="brand-words">
+          <strong class="brand-name">轻量进销存</strong>
+          <small class="brand-sub">STOCK LEDGER · 台账</small>
+        </span>
       </div>
 
       <nav class="nav" aria-label="主导航">
@@ -126,10 +140,16 @@ async function signOut(): Promise<void> {
       </nav>
 
       <div class="sidebar-foot">
-        <div class="who">
-          <span class="who-name">{{ me?.username ?? '—' }}</span>
-          <span class="who-role">{{ me?.role === 'ADMIN' ? '管理员' : '操作员' }}</span>
-        </div>
+        <button class="who" type="button" @click="go('/profile')" aria-label="进入个人中心">
+          <span class="who-avatar">
+            <img v-if="avatarPath" :src="avatarPath" alt="个人头像" />
+            <span v-else>{{ (me?.username ?? '?').slice(0, 1).toUpperCase() }}</span>
+          </span>
+          <span class="who-text">
+            <strong class="who-name">{{ me?.username ?? '—' }}</strong>
+            <small class="who-role">{{ me?.role === 'ADMIN' ? '管理员' : '操作员' }} · 个人中心</small>
+          </span>
+        </button>
         <button class="signout" type="button" :disabled="leaving" @click="signOut">
           {{ leaving ? '退出中' : '退出登录' }}
         </button>
@@ -171,28 +191,61 @@ async function signOut(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 22px 20px;
+  padding: 18px 20px;
   cursor: pointer;
   border-bottom: 1px solid rgba(255, 255, 255, .12);
+  transition: background-color var(--m-in) var(--ease);
 }
 
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  border: 1px solid rgba(255, 255, 255, .55);
-  border-radius: 6px;
+.brand:hover { background: rgba(255, 255, 255, .05); }
+
+.brand-seal {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 10px 4px 10px 4px;
   display: grid;
   place-items: center;
-  font-family: var(--font-serif);
-  font-size: 19px;
-  color: #fff;
+  background: rgba(255, 255, 255, .06);
 }
+
+.seal-glyph {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1;
+}
+
+.seal-dot {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9a441;
+  border: 1px solid var(--brand-deep);
+}
+
+.brand-words { display: flex; flex-direction: column; gap: 1px; }
 
 .brand-name {
   font-family: var(--font-serif);
-  font-size: 19px;
-  letter-spacing: .04em;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .08em;
   color: #fff;
+  line-height: 1.3;
+}
+
+.brand-sub {
+  font-family: var(--font-num);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: rgba(232, 240, 235, .55);
 }
 
 .nav { flex: 1; overflow: auto; padding: 20px 12px; }
@@ -248,9 +301,41 @@ async function signOut(): Promise<void> {
 .nav-item small { margin-left: auto; font-size: 11px; opacity: .7; }
 
 .sidebar-foot { padding: 16px 20px 20px; border-top: 1px solid rgba(255, 255, 255, .12); }
-.who { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.who-name { font-size: 14px; color: #fff; }
-.who-role { font-size: 12px; color: rgba(232, 240, 235, .6); }
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  margin-bottom: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctrl);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--m-in) var(--ease), border-color var(--m-in) var(--ease);
+}
+.who:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .14); }
+.who-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px 3px 10px 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: rgba(255, 255, 255, .1);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: #fff;
+}
+.who-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.who-text { display: flex; flex-direction: column; min-width: 0; }
+.who-name { font-size: 14px; color: #fff; line-height: 1.3; }
+.who-role { font-size: 11px; color: rgba(232, 240, 235, .6); }
 
 .signout {
   background: none;

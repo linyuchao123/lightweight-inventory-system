@@ -6,6 +6,7 @@ import { fetchMe, type CurrentUser } from '../api/http'
 import { listDocuments } from '../api/documents'
 import { listBalances, listLedgers, type StockLedger } from '../api/stock'
 import { getDashboard, type DashboardSummary } from '../api/dashboard'
+import FlowConfluence from '../components/FlowConfluence.vue'
 
 const router = useRouter()
 const me = ref<CurrentUser | null>(null)
@@ -15,6 +16,12 @@ const ledgerCount = ref<number | null>(null)
 const recent = ref<StockLedger[]>([])
 const dashboard = ref<DashboardSummary | null>(null)
 const loading = ref(true)
+const purchaseDrafts = ref(0)
+const purchaseApproved = ref(0)
+const salesDrafts = ref(0)
+const salesApproved = ref(0)
+const inLedgers = ref(0)
+const outLedgers = ref(0)
 
 const SHORTCUTS = [
   { key: 'orders', label: '单据录入', mark: '录', desc: '新建采购或销售草稿', path: '/orders' },
@@ -54,8 +61,9 @@ onMounted(async () => {
   try {
     const user = await fetchMe()
     me.value = user
-    const [draftList, balances, ledgers] = await Promise.all([
+    const [draftList, approvedList, balances, ledgers] = await Promise.all([
       listDocuments(undefined, 'DRAFT'),
+      listDocuments(undefined, 'APPROVED'),
       listBalances(),
       listLedgers(),
     ])
@@ -63,6 +71,13 @@ onMounted(async () => {
     balanceRows.value = balances.length
     ledgerCount.value = ledgers.length
     recent.value = ledgers.slice(-5).reverse()
+    // 汇流的四个来源与两个终点都取自业务记录，不引入估算值。
+    purchaseDrafts.value = draftList.filter((doc) => doc.type === 'PURCHASE').length
+    salesDrafts.value = draftList.filter((doc) => doc.type === 'SALES').length
+    purchaseApproved.value = approvedList.filter((doc) => doc.type === 'PURCHASE').length
+    salesApproved.value = approvedList.filter((doc) => doc.type === 'SALES').length
+    inLedgers.value = ledgers.filter((row) => row.changeType === 'IN').length
+    outLedgers.value = ledgers.filter((row) => row.changeType === 'OUT').length
     // 经营看板仅管理员可用；操作员不请求该接口，也不展示这四项数字。
     if (user.role === 'ADMIN') {
       dashboard.value = await getDashboard()
@@ -99,6 +114,19 @@ onMounted(async () => {
         <span class="metric-note">每次审核产生一条</span>
       </div>
     </section>
+
+    <FlowConfluence
+      :sources="[
+        { label: '采购入库单草稿', value: purchaseDrafts, note: '进货单据', detail: '审核后库存余额增加', direction: 'IN', approved: false },
+        { label: '采购入库单已审核', value: purchaseApproved, note: '审核通过', detail: '生成入库流水，余额增加', direction: 'IN', approved: true },
+        { label: '销售出库单草稿', value: salesDrafts, note: '卖货单据', detail: '审核时校验库存余额', direction: 'OUT', approved: false },
+        { label: '销售出库单已审核', value: salesApproved, note: '审核通过', detail: '生成出库流水，余额减少', direction: 'OUT', approved: true },
+      ]"
+      :targets="[
+        { label: '入库流水', value: inLedgers, note: '余额增加的库存流水', direction: 'IN' },
+        { label: '出库流水', value: outLedgers, note: '余额减少的库存流水', direction: 'OUT' },
+      ]"
+    />
 
     <section v-if="me?.role === 'ADMIN'" class="board">
       <div class="board-head">

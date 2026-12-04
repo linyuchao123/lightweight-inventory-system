@@ -123,3 +123,14 @@ CREATE TABLE IF NOT EXISTS audit_log (
     KEY idx_audit_type (action_type),
     KEY idx_audit_created (created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- 用户个人资料：与账号（sys_user）分开存储，避免在既有表上做 ALTER，保证 schema.sql 幂等。
+CREATE TABLE IF NOT EXISTS user_profile (
+    user_id     BIGINT       NOT NULL,
+    real_name   VARCHAR(64)  NOT NULL DEFAULT '',
+    phone       VARCHAR(32)  NOT NULL DEFAULT '',
+    email       VARCHAR(128) NOT NULL DEFAULT '',
+    note        VARCHAR(255) NOT NULL DEFAULT '',
+    avatar_path VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

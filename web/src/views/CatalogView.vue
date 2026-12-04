@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchMe } from '../api/http'
+import { recognizeProductImage } from '../api/ocr'
 import {
   createProduct, deleteProduct, listProducts, updateProduct,
   type Product, type ProductPayload,
@@ -18,6 +19,9 @@ const isAdmin = ref(false)
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
 const submitting = ref(false)
+const recognizing = ref(false)
+const recognizedText = ref('')
+const fileInput = ref<HTMLInputElement | null>(null)
 const form = ref<ProductPayload>({
   code: '', name: '', spec: '', unit: '', referencePrice: 0, safetyStock: 0,
 })
@@ -48,14 +52,54 @@ onMounted(async () => {
   await load()
 })
 
-function openCreate(): void {
+async function onImagePicked(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  recognizing.value = true
+  try {
+    const result = await recognizeProductImage(file)
+    recognizedText.value = result.raw
+    if (result.name) form.value.name = result.name
+    if (result.spec) form.value.spec = result.spec
+    if (result.unit) form.value.unit = result.unit
+    if (result.referencePrice > 0) form.value.referencePrice = result.referencePrice
+    ElMessage.success('识别完成，请核对并补全字段')
+  } catch (error) {
+    showError(error)
+  } finally {
+    recognizing.value = false
+    input.value = ''
+  }
+}
+
+function nextProductCode(products: Product[]): string {
+  let max = 0
+  for (const product of products) {
+    const match = /^SP(\d+)$/.exec(product.code)
+    if (match) max = Math.max(max, Number(match[1]))
+  }
+  return `SP${String(max + 1).padStart(4, '0')}`
+}
+
+async function openCreate(): Promise<void> {
   editingId.value = null
-  form.value = { code: '', name: '', spec: '', unit: '', referencePrice: 0, safetyStock: 0 }
+  recognizedText.value = ''
+  let all: Product[] = []
+  try {
+    all = await listProducts()
+  } catch (error) {
+    showError(error)
+  }
+  form.value = {
+    code: nextProductCode(all), name: '', spec: '', unit: '', referencePrice: 0, safetyStock: 0,
+  }
   dialogVisible.value = true
 }
 
 function openEdit(row: Product): void {
   editingId.value = row.id
+  recognizedText.value = ''
   form.value = {
     code: row.code, name: row.name, spec: row.spec, unit: row.unit,
     referencePrice: row.referencePrice, safetyStock: row.safetyStock,
@@ -142,7 +186,19 @@ async function remove(row: Product): Promise<void> {
       </el-card>
     </el-main>
 
-    <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增商品' : '编辑商品'" width="460px">
+    <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增商品' : '编辑商品'" width="520px">
+      <div class="ocr-bar">
+        <div>
+          <span class="ocr-title">拍照识别</span>
+          <span class="ocr-hint">本地识别，图片不上传；识别结果请核对</span>
+        </div>
+        <button class="ocr-button" type="button" :disabled="recognizing" @click="fileInput?.click()">
+          {{ recognizing ? '识别中…' : '选择图片' }}
+        </button>
+        <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden
+               @change="onImagePicked" />
+      </div>
+      <p v-if="recognizedText" class="ocr-raw">识别文本：{{ recognizedText.slice(0, 160) }}</p>
       <el-form label-width="90px">
         <el-form-item v-if="editingId === null" label="编码"><el-input v-model="form.code" /></el-form-item>
         <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
@@ -186,5 +242,42 @@ async function remove(row: Product): Promise<void> {
   display: flex;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.ocr-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-ctrl);
+  background: #f8faf7;
+}
+.ocr-title { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+.ocr-hint { display: block; font-size: 12px; color: var(--muted); }
+.ocr-button {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-ctrl);
+  background: var(--surface);
+  color: var(--brand);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ocr-button:hover:not(:disabled) { background: var(--brand-tint); }
+.ocr-button:disabled { opacity: .6; cursor: wait; }
+.ocr-raw {
+  margin: -6px 0 16px;
+  padding: 8px 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--brand-tint);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-all;
 }
 </style>
